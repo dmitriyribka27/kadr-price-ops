@@ -14,6 +14,12 @@ reverse_payment:{title:'сторно платежа',tab:'payments',fromRow:true
 record_expense:{title:'расход или оценка',tab:'expenses',fields:[F('order_id','заказ (для прямых затрат)','orders'),F('effective_date','дата','date',true),F('category','категория','text',true),F('fact_type','факт или оценка','select',true,['факт','оценка']),F('amount','сумма, ₾','money',true),F('accounting_kind','вид учёта','select',true,['прямой расход','закупка / инструмент','общий расход']),F('money_movement','денежное движение','select',true,['оплачено','нет — потребление','не подтверждено']),F('evidence','основание','textarea',true),F('note','примечание')]},
 record_receipt:{title:'приход материалов',tab:'receipts',fields:[F('sku','складской SKU','stock',true),F('received_on','дата получения','date',true),F('quantity','количество','quantity',true),F('cost','стоимость, ₾','money',true),F('expense_id','подтверждённый ID расхода','text',true),F('evidence','основание','textarea',true),F('note','примечание')]},
 record_writeoff:{title:'списание материала',tab:'writeoffs',fields:[F('sku','складской SKU','stock',true),F('order_id','заказ','orders'),F('effective_date','дата списания','date',true),F('quantity','количество','quantity',true),F('unit_rate','фактическая ставка, ₾','quantity'),F('reason','причина','text',true),F('evidence','основание','textarea',true),F('note','примечание')]},
+create_design_task:{title:'новая дизайн-задача',tab:'design',fields:[F('title','задача','text',true),F('order_id','связанный заказ','orders'),F('deadline','срок дизайна','datetime-local'),F('next_action_at','следующее действие','datetime-local'),F('assignee','ответственный')]},
+update_design_task:{title:'изменить дизайн-задачу',tab:'design',fromRow:true,fields:[F('title','название','text',true),F('status','статус','select',true,['Новая','В работе','На согласовании','Завершено','Отложено','Отменено']),F('deadline','срок дизайна','datetime-local'),F('next_action_at','следующее действие','datetime-local'),F('assignee','ответственный'),F('evidence','основание изменения','textarea')]},
+create_content:{title:'запланировать контент',tab:'content',fields:[F('platform','площадка','text',true),F('topic','тема','text',true),F('effective_date','плановая дата','date'),F('url','ссылка'),F('order_id','связанный заказ','orders'),F('note','заметка','textarea')]},
+update_content:{title:'изменить запись контента',tab:'content',fromRow:true,fields:[F('status','статус','select',true,['запланировано','готово','опубликовано','отложено','отменено']),F('effective_date','дата публикации или плановая','date'),F('url','ссылка'),F('note','заметка','textarea'),F('evidence','подтверждение статуса','textarea')]},
+record_content_metrics:{title:'зафиксировать метрики',tab:'content_metrics',fromRow:true,fields:[F('measured_on','дата замера','date',true),F('views','просмотры','integer'),F('reactions','реакции','integer'),F('comments','комментарии','integer'),F('reposts','репосты','integer'),F('leads','обращения','integer'),F('source','источник метрик','textarea',true)]},
+record_decision:{title:'зафиксировать решение команды',tab:'decisions',admin:true,fields:[F('effective_date','дата решения','date',true),F('area','область','text',true),F('decision','текст решения','textarea',true),F('source','подтверждение решения','textarea',true),F('note','примечание','textarea')]},
 record_inventory_count:{title:'подтвердить физический остаток',tab:'inventory',admin:true,fields:[F('sku','складской SKU','stock',true),F('counted_on','дата фактического подсчёта','date',true),F('quantity','фактическое количество','quantity',true),F('evidence','подтверждение подсчёта','textarea',true)]},
 record_production:{title:'производственная партия',tab:'production',fields:[F('order_id','заказ','orders',true),F('sku','складской SKU','stock',true),F('good_sheets','годные листы','integer',true),F('waste_sheets','брак, листы','integer'),F('printed_sides','отпечатанные стороны','integer',true),F('material_rate','ставка материала ₾/лист','quantity'),F('ink_rate','ставка чернил ₾/сторона','quantity'),F('rate_version','версия норматива','text',true),F('writeoff_ids','связанные ID списаний (через запятую)','text'),F('evidence','факт / источник','textarea',true),F('note','примечание')]}
 };
@@ -32,7 +38,7 @@ function inputElement(field,initial,referenceRows){
  }else{el=document.createElement('input');el.type=field.type==='money'||field.type==='quantity'||field.type==='integer'?'number':field.type;
   if(el.type==='number'){el.min='0';el.step=field.type==='money'?'0.01':field.type==='integer'?'1':'any'}}
  el.name=field.name;el.required=field.required;
- if(initial!==undefined&&initial!==null){if(field.type==='datetime-local'){const d=new Date(initial);if(Number.isFinite(d.valueOf()))el.value=d.toISOString().slice(0,16)}else el.value=String(initial)}
+ if(initial!==undefined&&initial!==null){if(field.type==='datetime-local'){const d=new Date(initial);if(Number.isFinite(d.valueOf()))el.value=new Date(d.getTime()+4*60*60*1000).toISOString().slice(0,16)}else el.value=String(initial)}
  else if(field.type==='date')el.value=today();
  return el
 }
@@ -45,7 +51,7 @@ function value(field,el){
   return n
  }
  if(field.name==='writeoff_ids')return x.split(',').map(y=>y.trim()).filter(Boolean);
- if(field.type==='datetime-local')return new Date(x).toISOString();
+ if(field.type==='datetime-local'){const d=new Date(x+':00+04:00');if(!Number.isFinite(d.valueOf()))throw Error('некорректное время: '+field.title);return d.toISOString()}
  return x
 }
 async function open(name,opts){
@@ -71,7 +77,7 @@ async function open(name,opts){
  catch(e){message.textContent='справочник недоступен: '+e.message}
  for(const f of spec.fields){
   const label=document.createElement('label');label.textContent=f.title;
-  const initial=f.name==='status'?undefined:f.name==='agreed_price'&&name==='agree_order_price'?undefined:context[f.name];
+  const initial=f.name==='status'&&name==='change_order_status'?undefined:f.name==='agreed_price'&&name==='agree_order_price'?undefined:context[f.name];
   const el=inputElement(f,initial,refs);
   label.append(el);fields.append(label)
  }
@@ -93,12 +99,13 @@ async function open(name,opts){
   const payload={};
   if(spec.fromRow){payload.id=context.id;payload.expected_revision=context.revision}
   if(name==='reverse_payment'){delete payload.id;delete payload.expected_revision;payload.payment_id=context.id}
+  if(name==='record_content_metrics'){delete payload.id;delete payload.expected_revision;payload.content_id=context.id}
   try{
    for(const f of spec.fields){const el=form.elements.namedItem(f.name);const x=value(f,el);if(x!==undefined)payload[f.name]=x}
    if(name==='record_expense'&&payload.fact_type==='оценка'&&payload.money_movement!=='не подтверждено')throw Error('оценка не может быть проведённым платежом');
    if(name==='record_expense'&&payload.accounting_kind==='прямой расход'&&!payload.order_id)throw Error('для прямых затрат укажи заказ');
    if(name==='record_production'&&!payload.writeoff_ids)payload.writeoff_ids=[];
-   const critical=['agree_order_price','amend_order_price','change_order_status','record_payment','reverse_payment','record_expense','record_receipt','record_writeoff','record_production','record_inventory_count'];
+   const critical=['agree_order_price','amend_order_price','change_order_status','record_payment','reverse_payment','record_expense','record_receipt','record_writeoff','record_production','record_inventory_count','record_decision','record_content_metrics'];
    if(critical.includes(name)){
     const subject=payload.id||payload.order_id||payload.payment_id||payload.sku||'запись';
     const amount=payload.amount===undefined?'':' · '+payload.amount+' ₾';
