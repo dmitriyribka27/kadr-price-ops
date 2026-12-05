@@ -1,0 +1,18 @@
+{
+  "id": "./ops.html",
+  "name": "КАДР OPS",
+  "short_name": "КАДР OPS",
+  "start_url": "./ops.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ec",
+  "theme_color": "#f6f3ec",
+  "icons": [
+    {
+      "src": "ops-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
