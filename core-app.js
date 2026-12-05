@@ -14,7 +14,7 @@ payments:[['id','ID'],['order_id','заказ'],['effective_date','дата'],['
 expenses:[['id','ID'],['order_id','заказ'],['category','категория'],['amount','сумма'],['fact_type','вид']],
 production:[['id','ID'],['order_id','заказ'],['sku','материал'],['good_sheets','годные'],['waste_sheets','брак'],['ink_cost','чернила']],
 stock:[['id','SKU'],['name','материал'],['received','приход'],['written_off','списано'],['balance','остаток'],['control','контроль'],['counted_quantity','подсчитано'],['counted_on','дата подсчёта']],
-inventory:[['id','ID'],['sku','SKU'],['counted_on','дата'],['quantity','подсчитано'],['evidence','основание']],
+inventory:[['id','ID'],['sku','SKU'],['counted_on','дата'],['quantity','подсчитано'],['evidence','основание'],['reason','причина пересчёта']],
 catalog:[['id','SKU'],['category','категория'],['name','позиция'],['price_model','модель'],['status','статус']],
 materials:[['id','ID'],['name','материал'],['format','формат'],['pack_price','упаковка'],['status','статус']],
 design:[['id','ID'],['order_id','заказ'],['title','задача'],['status','статус'],['deadline','срок'],['assignee','ответственный']],
