@@ -2,11 +2,17 @@ name: Publish KADR Price Ops
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'supabase/**'
+      - 'tests/**'
+      - '**/*.md'
   workflow_dispatch:
 permissions:
   contents: read
   pages: write
   id-token: write
+  actions: read
 concurrency:
   group: pages
   cancel-in-progress: true
@@ -28,10 +34,28 @@ jobs:
               cairosvg.svg2png(url='icon.svg',write_to=name,output_width=size,output_height=size)
           PY
       - uses: actions/configure-pages@v5
+      - name: Stage only public assets
+        run: |
+          mkdir -p /tmp/kadr-pages
+          cp index.html ops.html app.js styles.css sw.js seed.json *.svg *.webmanifest icon-192.png icon-512.png apple-touch-icon.png /tmp/kadr-pages/
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: .
+          path: /tmp/kadr-pages
           name: github-pages-${{ github.run_attempt }}
+      - name: Wait for artifact metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in $(seq 1 12); do
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" --paginate --jq '.artifacts[] | select(.expired == false) | .name' | grep -Fx "$ARTIFACT_NAME"; then
+              sleep 5
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Pages artifact metadata not visible"
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
         with:
