@@ -1,0 +1,1 @@
+alter table kadr_private.technical_cards drop constraint technical_cards_sides_per_sheet_check; alter table kadr_private.technical_cards add constraint technical_cards_sides_per_sheet_check check (sides_per_sheet is null or sides_per_sheet between 1 and 2 or (sides_per_sheet=0 and no_material));
