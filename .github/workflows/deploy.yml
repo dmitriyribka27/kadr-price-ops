@@ -37,7 +37,7 @@ jobs:
       - name: Stage only public assets
         run: |
           mkdir -p /tmp/kadr-pages
-          cp index.html ops.html core.html core-actions.js app.js styles.css sw.js seed.json *.svg *.webmanifest icon-192.png icon-512.png apple-touch-icon.png /tmp/kadr-pages/
+          cp index.html ops.html core.html core-actions.js core-app.js app.js styles.css sw.js seed.json *.svg *.webmanifest icon-192.png icon-512.png apple-touch-icon.png /tmp/kadr-pages/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: /tmp/kadr-pages
