@@ -20,7 +20,7 @@ create_content:{title:'запланировать контент',tab:'content',
 update_content:{title:'изменить запись контента',tab:'content',fromRow:true,fields:[F('platform','площадка','text',true),F('topic','тема','text',true),F('status','статус','select',true,['запланировано','готово','опубликовано','отложено','отменено']),F('effective_date','дата публикации или плановая','date'),F('url','ссылка'),F('note','заметка','textarea'),F('evidence','подтверждение статуса','textarea')]},
 record_content_metrics:{title:'зафиксировать метрики',tab:'content_metrics',fromRow:true,fields:[F('measured_on','дата замера','date',true),F('views','просмотры','integer'),F('reactions','реакции','integer'),F('comments','комментарии','integer'),F('reposts','репосты','integer'),F('leads','обращения','integer'),F('source','источник метрик','textarea',true)]},
 record_decision:{title:'зафиксировать решение команды',tab:'decisions',admin:true,fields:[F('effective_date','дата решения','date',true),F('area','область','text',true),F('decision','текст решения','textarea',true),F('source','подтверждение решения','textarea',true),F('note','примечание','textarea')]},
-record_inventory_count:{title:'подтвердить физический остаток',tab:'inventory',admin:true,fields:[F('sku','складской SKU','stock',true),F('counted_on','дата фактического подсчёта','date',true),F('quantity','фактическое количество','quantity',true),F('evidence','подтверждение подсчёта','textarea',true)]},
+record_inventory_count:{title:'подтвердить физический остаток',tab:'inventory',admin:true,fields:[F('sku','складской SKU','stock',true),F('counted_on','дата фактического подсчёта','date',true),F('quantity','фактическое количество','quantity',true),F('evidence','подтверждение подсчёта','textarea',true),F('reason','причина повторного подсчёта (если уже считали сегодня)','textarea')]},
 record_production:{title:'производственная партия',tab:'production',fields:[F('order_id','заказ','orders',true),F('sku','складской SKU','stock',true),F('good_sheets','годные листы','integer',true),F('waste_sheets','брак, листы','integer'),F('printed_sides','отпечатанные стороны','integer',true),F('material_rate','ставка материала ₾/лист','quantity'),F('ink_rate','ставка чернил ₾/сторона','quantity'),F('rate_version','версия норматива','text',true),F('writeoff_ids','связанные ID списаний (через запятую)','text'),F('evidence','факт / источник','textarea',true),F('note','примечание')]}
 };
 function today(){return new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tbilisi'})}
@@ -84,7 +84,7 @@ async function open(name,opts){
  }
  if(name==='record_inventory_count'){
   const note=document.createElement('p');note.className='alert';
-  note.textContent='пересчитай материал физически сейчас. дата должна быть сегодняшней по Батуми. система запишет время подсчёта и пересчитает только движения после него. прошлые цифры автоматически не исправляются.';
+  note.textContent='пересчитай материал физически сейчас. дата должна быть сегодняшней по Батуми. система запишет время подсчёта и пересчитает только движения после него. повторный подсчёт в тот же день требует причины, предыдущая запись сохранится.';
   aside.append(note);
  }
  if(!who.writes_enabled){
