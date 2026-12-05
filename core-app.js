@@ -17,14 +17,16 @@ stock:[['id','SKU'],['name','материал'],['received','приход'],['wr
 inventory:[['id','ID'],['sku','SKU'],['counted_on','дата'],['quantity','подсчитано'],['evidence','основание']],
 catalog:[['id','SKU'],['category','категория'],['name','позиция'],['price_model','модель'],['status','статус']],
 materials:[['id','ID'],['name','материал'],['format','формат'],['pack_price','упаковка'],['status','статус']],
-design:[['id','ID'],['order_id','заказ'],['title','задача'],['status','статус']],
-content:[['id','ID'],['platform','канал'],['topic','тема'],['status','статус']],
+design:[['id','ID'],['order_id','заказ'],['title','задача'],['status','статус'],['deadline','срок'],['assignee','ответственный']],
+content:[['id','ID'],['platform','канал'],['topic','тема'],['status','статус'],['effective_date','дата']],
+content_metrics:[['id','ID'],['content_id','публикация'],['measured_on','дата замера'],['views','просмотры'],['reactions','реакции'],['leads','обращения']],
+calendar:[['id','ID'],['title','событие'],['due_at','когда'],['kind','тип'],['status','статус'],['assignee','ответственный']],
 decisions:[['id','ID'],['area','область'],['decision','решение'],['status','статус']],
 clients:[['name','клиент'],['contact','контакт'],['channel','канал']],
 receipts:[['id','ID'],['sku','SKU'],['quantity','количество'],['status','статус']],
 writeoffs:[['id','ID'],['sku','SKU'],['quantity','количество'],['status','статус']]
 };
-const TABS=[['orders','CRM'],['financials','финансы'],['payments','платежи'],['production','производство'],['stock','склад'],['inventory','инвентаризация'],['catalog','прайс'],['expenses','расходы'],['design','дизайн'],['content','контент'],['decisions','решения'],['clients','клиенты'],['materials','материалы'],['receipts','приход'],['writeoffs','списания']];
+const TABS=[['orders','CRM'],['financials','финансы'],['payments','платежи'],['production','производство'],['stock','склад'],['inventory','инвентаризация'],['catalog','прайс'],['expenses','расходы'],['design','дизайн'],['calendar','календарь'],['content','контент'],['content_metrics','метрики контента'],['decisions','решения'],['clients','клиенты'],['materials','материалы'],['receipts','приход'],['writeoffs','списания']];
 let access=null,refresh=null,who=null,tab='orders',cache={},filter='',loadGeneration=0;
 function saved(){try{const raw=sessionStorage.getItem('kadr-core-session');return raw?JSON.parse(raw):null}catch{return null}}
 function persist(){try{if(access&&refresh)sessionStorage.setItem('kadr-core-session',JSON.stringify({access,refresh}));else sessionStorage.removeItem('kadr-core-session')}catch{}}
@@ -87,13 +89,13 @@ async function load(force=false){
   $('retry').onclick=()=>load(true);
  }
 }
-function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='actual_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date'||key==='counted_on')return date(x);return val(x)}
+function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='actual_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date'||key==='counted_on'||key==='measured_on')return date(x);if(key==='due_at'||key==='deadline')return x?new Date(x).toLocaleString('ru-RU',{timeZone:'Asia/Tbilisi',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'—';return val(x)}
 function render(){
- const createMap={orders:'create_order',clients:'create_client',payments:'record_payment',expenses:'record_expense',receipts:'record_receipt',writeoffs:'record_writeoff',production:'record_production',inventory:'record_inventory_count'};
+ const createMap={orders:'create_order',clients:'create_client',payments:'record_payment',expenses:'record_expense',receipts:'record_receipt',writeoffs:'record_writeoff',production:'record_production',inventory:'record_inventory_count',design:'create_design_task',content:'create_content',decisions:'record_decision'};
  const createAction=createMap[tab];
  const canPreview=['admin','operator'].includes(who.role);
  const actionButton=createAction&&canPreview&&(!window.KadrCoreForms.specs[createAction].admin||who.role==='admin')?'<button class="btn brand" id="create">'+(who.writes_enabled?'новая запись':'форма (запись закрыта)')+'</button>':'';
- const data=cache[tab]||[],cols=FIELDS[tab]||[['id','ID']];
+ const raw=cache[tab]||[],data=tab==='calendar'?[...raw].sort((a,b)=>new Date(a.due_at)-new Date(b.due_at)):raw,cols=FIELDS[tab]||[['id','ID']];
  const q=filter.trim().toLocaleLowerCase('ru');
  const rows=q?data.filter(row=>Object.values(row).some(x=>typeof x==='string'&&x.toLocaleLowerCase('ru').includes(q))):data;
  const stat=tab==='orders'?[
@@ -116,7 +118,7 @@ async function openAction(operation,context={}){
 }
 function show(row){
  const allowed=['admin','operator'].includes(who.role);
- const rowActions=tab==='orders'?['update_order',...(row.agreed_price===null?['agree_order_price']:who.role==='admin'?['amend_order_price']:[]),'change_order_status']:tab==='payments'&&who.role==='admin'?['reverse_payment']:[];
+ const rowActions=tab==='orders'?['update_order',...(row.agreed_price===null?['agree_order_price']:who.role==='admin'?['amend_order_price']:[]),'change_order_status']:tab==='payments'&&who.role==='admin'?['reverse_payment']:tab==='design'?['update_design_task']:tab==='content'?['update_content','record_content_metrics']:[];
  const actionHtml=allowed&&rowActions.length?'<div class="row" style="margin:18px 0">'+rowActions.map(op=>'<button class="btn subtle" data-operation="'+op+'">'+h(window.KadrCoreForms.specs[op].title)+'</button>').join('')+'</div>':'';
  const parts=Object.entries(row).filter(([k])=>k!=='legacy_fields'&&k!=='price_snapshot'&&k!=='source_row');
  $('drawer-root').innerHTML='<div class="overlay" id="overlay"><aside class="drawer" role="dialog" aria-modal="true" aria-label="подробности записи"><div class="split"><h2>'+h(row.id||row.name||'запись')+'</h2><button class="btn subtle" id="close">закрыть</button></div><p class="muted">источник: Supabase · '+h(tab)+'</p>'+actionHtml+'<div class="detailgrid">'+parts.map(([k,v])=>'<div><small>'+h(k)+'</small><strong>'+h(typeof v==='object'&&v!==null?JSON.stringify(v):val(v))+'</strong></div>').join('')+'</div></aside></div>';
