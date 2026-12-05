@@ -41,6 +41,7 @@ details{border:1px solid var(--line);border-radius:11px;padding:12px 15px;backgr
 <header><div class="bar"><div><div class="brand">кадр<em>.</em> <span style="font-weight:450">CORE</span></div><div class="meta">операционная система · 1.1.0</div></div><div class="row"><span id="identity" class="meta">закрытый доступ</span><button id="logout" class="btn subtle" hidden>выйти</button></div></div><nav id="navigation" class="nav" hidden aria-label="разделы"></nav></header>
 <main id="root"><section class="login panel"><h1>вход в CORE</h1><p class="muted">доступ только для сотрудников, подтверждённых администратором. саморегистрация отсутствует.</p><form id="login-form" class="stack"><label>электронная почта<input name="email" type="email" autocomplete="username" required></label><label>пароль<input name="password" type="password" autocomplete="current-password" required></label><button class="btn brand" type="submit">войти</button></form><p id="login-message" role="alert"></p></section></main>
 <div id="drawer-root"></div>
+<script src="core-actions.js"></script>
 <script>
 'use strict';
 (function(){
@@ -123,6 +124,10 @@ async function load(force=false){
 }
 function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='actual_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date')return date(x);return val(x)}
 function render(){
+ const createMap={orders:'create_order',clients:'create_client',payments:'record_payment',expenses:'record_expense',receipts:'record_receipt',writeoffs:'record_writeoff',production:'record_production'};
+ const createAction=createMap[tab];
+ const canPreview=['admin','operator'].includes(who.role);
+ const actionButton=createAction&&canPreview?'<button class="btn brand" id="create">'+(who.writes_enabled?'новая запись':'форма (запись закрыта)')+'</button>':'';
  const data=cache[tab]||[],cols=FIELDS[tab]||[['id','ID']];
  const q=filter.trim().toLocaleLowerCase('ru');
  const rows=q?data.filter(row=>Object.values(row).some(x=>typeof x==='string'&&x.toLocaleLowerCase('ru').includes(q))):data;
@@ -131,18 +136,26 @@ function render(){
    ['в работе',data.filter(x=>x.status==='В работе').length],['ожидают ответа',data.filter(x=>x.status==='Ждём ответа').length]
  ]:tab==='payments'?[['записей',data.length],['поступления',money(data.reduce((s,x)=>s+(Number(x.received)||0),0))],['чаевые',money(data.reduce((s,x)=>s+(Number(x.tips)||0),0))]]:tab==='stock'?[['SKU',data.length],['полная история',data.filter(x=>x.history_complete).length],['требуют инвентаризации',data.filter(x=>!x.history_complete).length]]:[['записей',data.length]];
  $('view').innerHTML='<div class="stats">'+stat.map(x=>'<div class="stat"><span class="muted">'+h(x[0])+'</span><strong>'+h(x[1])+'</strong></div>').join('')+'</div>'+
- '<section class="panel"><div class="toolbar"><div class="row"><h2>реестр</h2><span class="pill">'+rows.length+' из '+data.length+'</span></div><div class="row"><label class="sr" for="search">поиск</label><input id="search" type="search" value="'+h(filter)+'" placeholder="поиск по реестру" autocomplete="off"><button class="btn subtle" id="reload">обновить</button></div></div>'+
+ '<section class="panel"><div class="toolbar"><div class="row"><h2>реестр</h2><span class="pill">'+rows.length+' из '+data.length+'</span></div><div class="row"><label class="sr" for="search">поиск</label><input id="search" type="search" value="'+h(filter)+'" placeholder="поиск по реестру" autocomplete="off"><button class="btn subtle" id="reload">обновить</button>'+actionButton+'</div></div>'+
  (!data.length?'<p class="muted">записей пока нет</p>':'<div class="table-wrap"><table><thead><tr>'+cols.map(x=>'<th>'+h(x[1])+'</th>').join('')+'</tr></thead><tbody id="items">'+rowHTML(rows,cols)+'</tbody></table></div>')+'</section>'+
  '<p class="muted" style="font-size:12px;margin-top:16px">неподтверждённые затраты и остатки отображаются как «—». изменение данных доступно только через проверенные операции CORE после завершения миграции.</p>';
  $('search').oninput=e=>{filter=e.target.value;const filtered=filter.trim()?data.filter(row=>Object.values(row).some(x=>typeof x==='string'&&x.toLocaleLowerCase('ru').includes(filter.trim().toLocaleLowerCase('ru')))):data;const table=$('items');if(table)table.innerHTML=rowHTML(filtered,cols);bindRows();};
- $('reload').onclick=()=>load(true);bindRows();
+ $('reload').onclick=()=>load(true);if(actionButton)$('create').onclick=()=>openAction(createAction);bindRows();
 }
 function rowHTML(rows,cols){return rows.map((r,i)=>'<tr data-id="'+h(r.id)+'" data-i="'+i+'" tabindex="0">'+cols.map(([k])=>'<td>'+h(fmt(k,r[k]))+'</td>').join('')+'</tr>').join('')}
 function bindRows(){document.querySelectorAll('#items tr').forEach(el=>{const open=()=>{const id=el.dataset.id;const list=cache[tab]||[];const row=list.find(r=>String(r.id)===id);if(row)show(row)};el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}})}
+async function openAction(operation,context={}){
+ try{
+  await window.KadrCoreForms.open(operation,{who,context,read,send:async (op,request_id,payload)=>request('/rest/v1/rpc/kadr_command',{method:'POST',body:{operation:op,request_id,payload}}),onDone:async()=>{cache={};await load(true)}});
+ }catch(e){const target=$('status');if(target)target.textContent='форма недоступна: '+e.message}
+}
 function show(row){
+ const allowed=['admin','operator'].includes(who.role);
+ const rowActions=tab==='orders'?['update_order',...(row.agreed_price===null?['agree_order_price']:who.role==='admin'?['amend_order_price']:[]),'change_order_status']:tab==='payments'&&who.role==='admin'?['reverse_payment']:[];
+ const actionHtml=allowed&&rowActions.length?'<div class="row" style="margin:18px 0">'+rowActions.map(op=>'<button class="btn subtle" data-operation="'+op+'">'+h(window.KadrCoreForms.specs[op].title)+'</button>').join('')+'</div>':'';
  const parts=Object.entries(row).filter(([k])=>k!=='legacy_fields'&&k!=='price_snapshot'&&k!=='source_row');
- $('drawer-root').innerHTML='<div class="overlay" id="overlay"><aside class="drawer" role="dialog" aria-modal="true" aria-label="подробности записи"><div class="split"><h2>'+h(row.id||row.name||'запись')+'</h2><button class="btn subtle" id="close">закрыть</button></div><p class="muted">источник: Supabase · '+h(tab)+'</p><div class="detailgrid">'+parts.map(([k,v])=>'<div><small>'+h(k)+'</small><strong>'+h(typeof v==='object'&&v!==null?JSON.stringify(v):val(v))+'</strong></div>').join('')+'</div></aside></div>';
- const close=()=>{$('drawer-root').innerHTML=''};$('close').onclick=close;$('overlay').onclick=e=>{if(e.target.id==='overlay')close()};$('close').focus();
+ $('drawer-root').innerHTML='<div class="overlay" id="overlay"><aside class="drawer" role="dialog" aria-modal="true" aria-label="подробности записи"><div class="split"><h2>'+h(row.id||row.name||'запись')+'</h2><button class="btn subtle" id="close">закрыть</button></div><p class="muted">источник: Supabase · '+h(tab)+'</p>'+actionHtml+'<div class="detailgrid">'+parts.map(([k,v])=>'<div><small>'+h(k)+'</small><strong>'+h(typeof v==='object'&&v!==null?JSON.stringify(v):val(v))+'</strong></div>').join('')+'</div></aside></div>';
+ const close=()=>{$('drawer-root').innerHTML=''};document.querySelectorAll('[data-operation]').forEach(b=>b.onclick=()=>openAction(b.dataset.operation,row));$('close').onclick=close;$('overlay').onclick=e=>{if(e.target.id==='overlay')close()};$('close').focus();
 }
 async function signOut(){
  const token=access;access=refresh=null;who=null;cache={};persist();
