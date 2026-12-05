@@ -14,12 +14,12 @@ begin
  perform set_config('request.jwt.claim.sub',actor::text,true);
  perform set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated','session_id',sid)::text,true);
  if public.kadr_session()->>'role'<>'admin' then raise exception 'wrong session';end if;
- foreach resource in array array['orders','clients','financials','payments','expenses','stock','inventory','production','design','catalog','materials','decisions','content','receipts','writeoffs'] loop
+ foreach resource in array array['orders','clients','financials','payments','expenses','stock','inventory','calendar','content_metrics','production','design','catalog','materials','decisions','content','receipts','writeoffs'] loop
   data:=public.kadr_read(resource,null,200);
   if jsonb_typeof(data)<>'array' then raise exception 'resource % did not return array',resource;end if;
   allow:=allow+1;
  end loop;
- if allow<>15 then raise exception 'resource coverage mismatch';end if;
+ if allow<>17 then raise exception 'resource coverage mismatch';end if;
  if jsonb_array_length(public.kadr_read('orders',null,200))<>30 then raise exception 'order count mismatch';end if;
  quote:=public.kadr_quote('PH10',50,'2026-12-06');
  if (quote->>'base_per_sku')::numeric<>0.45 or (quote->>'indicative_total')::numeric<>22.50 then raise exception 'PH10 tier mismatch';end if;
