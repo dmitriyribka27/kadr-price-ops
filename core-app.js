@@ -126,7 +126,7 @@ function show(row){
   $('quote-date').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tbilisi'});
   $('quote-request').onclick=async()=>{
    const quantity=Number($('quote-quantity').value),on=$('quote-date').value;
-   if(!Number.isInteger(quantity)||quantity<1||quantity>1000000||!/^\\d{4}-\\d{2}-\\d{2}$/.test(on)){$('quote-result').textContent='укажи корректное количество и дату';return}
+   if(!Number.isInteger(quantity)||quantity<1||quantity>1000000||!/^\d{4}-\d{2}-\d{2}$/.test(on)){$('quote-result').textContent='укажи корректное количество и дату';return}
    const button=$('quote-request');button.disabled=true;$('quote-result').textContent='расчёт…';
    try{
     const quote=await request('/rest/v1/rpc/kadr_quote',{method:'POST',body:{p_sku:row.id,p_quantity:quantity,p_on:on}});
