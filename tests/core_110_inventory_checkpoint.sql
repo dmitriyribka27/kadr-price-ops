@@ -17,9 +17,10 @@ begin
   exception when raise_exception then if sqlerrm<>'stock balance unverified or insufficient' then raise;end if;end;
   result:=public.kadr_command('record_inventory_count',gen_random_uuid(),jsonb_build_object('sku',test_sku,'counted_on',d,'quantity',20,'evidence','synthetic count'));
   if (select balance from kadr_private.stock_balances where id=test_sku)<>20 then raise exception 'count baseline failed';end if;
-  begin perform public.kadr_command('record_inventory_count',gen_random_uuid(),jsonb_build_object('sku',test_sku,'counted_on',d,'quantity',19,'evidence','duplicate'));raise exception 'same-day duplicate count allowed';
-  exception when raise_exception then if sqlerrm<>'inventory date must follow previous count' then raise;end if;end;
-  if jsonb_array_length(public.kadr_read('inventory',null,200))<>1 then raise exception 'count read failed';end if;
+  begin perform public.kadr_command('record_inventory_count',gen_random_uuid(),jsonb_build_object('sku',test_sku,'counted_on',d,'quantity',19,'evidence','duplicate'));raise exception 'recount without reason allowed';
+  exception when invalid_parameter_value then if sqlerrm<>'required text: reason' then raise;end if;end;
+  perform public.kadr_command('record_inventory_count',gen_random_uuid(),jsonb_build_object('sku',test_sku,'counted_on',d,'quantity',20,'evidence','synthetic recount','reason','corrected physical check'));
+  if jsonb_array_length(public.kadr_read('inventory',null,200))<>2 then raise exception 'count history mismatch';end if;
   c:=public.kadr_command('create_client',gen_random_uuid(),'{"name":"synthetic"}');
   o:=public.kadr_command('create_order',gen_random_uuid(),jsonb_build_object('client_id',c->>'id','product','synthetic'));
   o:=public.kadr_command('agree_order_price',gen_random_uuid(),jsonb_build_object('id',o->>'id','expected_revision',1,'agreed_price',20,'evidence','synthetic'));
