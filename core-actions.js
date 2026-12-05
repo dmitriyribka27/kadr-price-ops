@@ -14,6 +14,7 @@ reverse_payment:{title:'сторно платежа',tab:'payments',fromRow:true
 record_expense:{title:'расход или оценка',tab:'expenses',fields:[F('order_id','заказ (для прямых затрат)','orders'),F('effective_date','дата','date',true),F('category','категория','text',true),F('fact_type','факт или оценка','select',true,['факт','оценка']),F('amount','сумма, ₾','money',true),F('accounting_kind','вид учёта','select',true,['прямой расход','закупка / инструмент','общий расход']),F('money_movement','денежное движение','select',true,['оплачено','нет — потребление','не подтверждено']),F('evidence','основание','textarea',true),F('note','примечание')]},
 record_receipt:{title:'приход материалов',tab:'receipts',fields:[F('sku','складской SKU','stock',true),F('received_on','дата получения','date',true),F('quantity','количество','quantity',true),F('cost','стоимость, ₾','money',true),F('expense_id','подтверждённый ID расхода','text',true),F('evidence','основание','textarea',true),F('note','примечание')]},
 record_writeoff:{title:'списание материала',tab:'writeoffs',fields:[F('sku','складской SKU','stock',true),F('order_id','заказ','orders'),F('effective_date','дата списания','date',true),F('quantity','количество','quantity',true),F('unit_rate','фактическая ставка, ₾','quantity'),F('reason','причина','text',true),F('evidence','основание','textarea',true),F('note','примечание')]},
+record_inventory_count:{title:'подтвердить физический остаток',tab:'inventory',admin:true,fields:[F('sku','складской SKU','stock',true),F('counted_on','дата фактического подсчёта','date',true),F('quantity','фактическое количество','quantity',true),F('evidence','подтверждение подсчёта','textarea',true)]},
 record_production:{title:'производственная партия',tab:'production',fields:[F('order_id','заказ','orders',true),F('sku','складской SKU','stock',true),F('good_sheets','годные листы','integer',true),F('waste_sheets','брак, листы','integer'),F('printed_sides','отпечатанные стороны','integer',true),F('material_rate','ставка материала ₾/лист','quantity'),F('ink_rate','ставка чернил ₾/сторона','quantity'),F('rate_version','версия норматива','text',true),F('writeoff_ids','связанные ID списаний (через запятую)','text'),F('evidence','факт / источник','textarea',true),F('note','примечание')]}
 };
 function today(){return new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tbilisi'})}
@@ -74,6 +75,11 @@ async function open(name,opts){
   const el=inputElement(f,initial,refs);
   label.append(el);fields.append(label)
  }
+ if(name==='record_inventory_count'){
+  const note=document.createElement('p');note.className='alert';
+  note.textContent='пересчитай материал физически сейчас. дата должна быть сегодняшней по Батуми. система запишет время подсчёта и пересчитает только движения после него. прошлые цифры автоматически не исправляются.';
+  aside.append(note);
+ }
  if(!who.writes_enabled){
   const note=document.createElement('p');note.className='alert';note.textContent='режим миграции: запись отключена на сервере. форму можно просмотреть, отправка заблокирована.';
   aside.append(note);button.disabled=true
@@ -92,7 +98,7 @@ async function open(name,opts){
    if(name==='record_expense'&&payload.fact_type==='оценка'&&payload.money_movement!=='не подтверждено')throw Error('оценка не может быть проведённым платежом');
    if(name==='record_expense'&&payload.accounting_kind==='прямой расход'&&!payload.order_id)throw Error('для прямых затрат укажи заказ');
    if(name==='record_production'&&!payload.writeoff_ids)payload.writeoff_ids=[];
-   const critical=['agree_order_price','amend_order_price','change_order_status','record_payment','reverse_payment','record_expense','record_receipt','record_writeoff','record_production'];
+   const critical=['agree_order_price','amend_order_price','change_order_status','record_payment','reverse_payment','record_expense','record_receipt','record_writeoff','record_production','record_inventory_count'];
    if(critical.includes(name)){
     const subject=payload.id||payload.order_id||payload.payment_id||payload.sku||'запись';
     const amount=payload.amount===undefined?'':' · '+payload.amount+' ₾';
