@@ -92,13 +92,22 @@ async function open(name,opts){
    if(name==='record_expense'&&payload.fact_type==='оценка'&&payload.money_movement!=='не подтверждено')throw Error('оценка не может быть проведённым платежом');
    if(name==='record_expense'&&payload.accounting_kind==='прямой расход'&&!payload.order_id)throw Error('для прямых затрат укажи заказ');
    if(name==='record_production'&&!payload.writeoff_ids)payload.writeoff_ids=[];
-   button.disabled=true;message.className='muted';message.textContent='сохранение…';
-   // Keep a stable request ID on ambiguous network failures to prevent duplicate financial actions.
+   const critical=['agree_order_price','amend_order_price','change_order_status','record_payment','reverse_payment','record_expense','record_receipt','record_writeoff','record_production'];
+   if(critical.includes(name)){
+    const subject=payload.id||payload.order_id||payload.payment_id||payload.sku||'запись';
+    const amount=payload.amount===undefined?'':' · '+payload.amount+' ₾';
+    if(!window.confirm('подтвердить операцию «'+spec.title+'» для '+subject+amount+'? изменение попадёт в журнал CORE.'))return;
+   }
+   button.disabled=true;message.className='muted';message.textContent='отправка…';
+   // Keep the same request ID on ambiguous failures: prevent duplicates from a retry.
    if(!form.dataset.requestId)form.dataset.requestId=crypto.randomUUID();
-   const result=await send(name,form.dataset.requestId,payload);
-   message.className='alert success';message.textContent='подтверждено сервером: '+(result.id||'операция проведена');
-   await onDone(name,result);root.textContent='';
-  }catch(err){message.className='alert error';message.textContent='не сохранено: '+err.message;button.disabled=false}
+   let result;
+   try{result=await send(name,form.dataset.requestId,payload)}
+   catch(err){message.className='alert error';message.textContent='сервер не подтвердил операцию: '+err.message+'. при повторе используется тот же ключ запроса.';button.disabled=false;return}
+   message.className='alert success';message.textContent='сервер подтвердил: '+(result.id||'операция проведена');
+   try{await onDone(name,result);root.textContent=''}
+   catch(err){message.className='alert success';message.textContent='операция сохранена, но обновление экрана не удалось: '+err.message+'; обнови страницу.'}
+  }catch(err){message.className='alert error';message.textContent='форма не отправлена: '+err.message;button.disabled=false}
  };
  aside.querySelector('input,select,textarea')?.focus();
 }
