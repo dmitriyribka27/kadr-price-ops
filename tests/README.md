@@ -1,0 +1,2 @@
+# Приёмка CORE
+Пока тесты не реализованы. Обязательны: anonymous denied, active/disabled user, refresh/logout, RLS и grants, duplicate request, same key different payload, concurrent edits, timeout after commit, atomic failure rollback, partial payment/refund/transfer, NULL cost, stock conservation, timezone midnight, import reconciliation, backup restore, build/deploy, Safari standalone. Синтетические данные только в изолированном контуре. Записывать дату, commit, окружение и результат; не путать план с пройденным тестом.
