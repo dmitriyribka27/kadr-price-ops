@@ -11,7 +11,7 @@ begin
  insert into kadr_private.app_users(auth_id,display_name,role,active) values(u,'Synthetic','admin',true);
  r:=public.kadr_session();
  if r->>'role'<>'admin' or (r->>'writes_enabled')::boolean then raise exception 'session response failure'; end if;
- if public.kadr_read('orders')<>'[]'::jsonb then raise exception 'unexpected data'; end if;
+ if jsonb_typeof(public.kadr_read('orders'))<>'array' or jsonb_array_length(public.kadr_read('orders'))<>(select count(*) from kadr_private.orders) then raise exception 'read order count mismatch'; end if;
  begin perform public.kadr_read('import_rows'); raise exception 'TEST_FAILED'; exception when invalid_parameter_value then null; end;
  begin perform public.kadr_command('create_client',gen_random_uuid(),'{"name":"Synthetic"}'); raise exception 'TEST_FAILED'; exception when object_not_in_prerequisite_state then null; end;
  update kadr_private.app_users set active=false where auth_id=u;
