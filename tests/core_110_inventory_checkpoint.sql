@@ -1,6 +1,6 @@
 -- CORE inventory checkpoint smoke. All synthetic writes and gate flip rollback.
 do $$
-declare aid uuid; sid uuid; d date:=(now() at time zone 'Asia/Tbilisi')::date-1;
+declare aid uuid; sid uuid; d date:=(now() at time zone 'Asia/Tbilisi')::date;
 test_sku text:='CORE-INVENTORY-ROLLBACK'; c jsonb;o jsonb;e jsonb;w jsonb; result jsonb;oldgate bool;
 begin
  select u.auth_id,s.id into aid,sid from kadr_private.app_users u join auth.sessions s on s.user_id=u.auth_id where u.role='admin' and u.active order by s.created_at desc limit 1;
@@ -23,9 +23,9 @@ begin
   c:=public.kadr_command('create_client',gen_random_uuid(),'{"name":"synthetic"}');
   o:=public.kadr_command('create_order',gen_random_uuid(),jsonb_build_object('client_id',c->>'id','product','synthetic'));
   o:=public.kadr_command('agree_order_price',gen_random_uuid(),jsonb_build_object('id',o->>'id','expected_revision',1,'agreed_price',20,'evidence','synthetic'));
-  e:=public.kadr_command('record_expense',gen_random_uuid(),jsonb_build_object('effective_date',(d+1)::text,'category','paper','fact_type','факт','amount',5,'accounting_kind','закупка / инструмент','money_movement','оплачено','evidence','synthetic'));
-  perform public.kadr_command('record_receipt',gen_random_uuid(),jsonb_build_object('sku',test_sku,'received_on',(d+1)::text,'quantity',5,'cost',5,'expense_id',e->>'id','evidence','synthetic'));
-  w:=public.kadr_command('record_writeoff',gen_random_uuid(),jsonb_build_object('sku',test_sku,'order_id',o->>'id','effective_date',(d+1)::text,'quantity',2,'unit_rate',1,'reason','synthetic','evidence','synthetic'));
+  e:=public.kadr_command('record_expense',gen_random_uuid(),jsonb_build_object('effective_date',d::text,'category','paper','fact_type','факт','amount',5,'accounting_kind','закупка / инструмент','money_movement','оплачено','evidence','synthetic'));
+  perform public.kadr_command('record_receipt',gen_random_uuid(),jsonb_build_object('sku',test_sku,'received_on',d::text,'quantity',5,'cost',5,'expense_id',e->>'id','evidence','synthetic'));
+  w:=public.kadr_command('record_writeoff',gen_random_uuid(),jsonb_build_object('sku',test_sku,'order_id',o->>'id','effective_date',d::text,'quantity',2,'unit_rate',1,'reason','synthetic','evidence','synthetic'));
   perform public.kadr_command('record_production',gen_random_uuid(),jsonb_build_object('sku',test_sku,'order_id',o->>'id','good_sheets',3,'waste_sheets',1,'printed_sides',6,'material_rate',1,'ink_rate',0.05,'rate_version','synthetic','evidence','synthetic'));
   if (select balance from kadr_private.stock_balances where id=test_sku)<>19 then raise exception 'post-count movement failed';end if;
   if (select balance from kadr_private.stock_balances where id='ESHANG-VINYL-A4')<>19 then raise exception 'real stock changed';end if;
