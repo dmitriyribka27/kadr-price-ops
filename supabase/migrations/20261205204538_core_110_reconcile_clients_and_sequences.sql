@@ -1,18 +1,37 @@
--- KADR CORE 1.1.0: verified identical legacy contact for K-0001 / K-0009.
+-- KADR CORE 1.1: generic replayable reconciliation without client identifiers.
+-- The live migration was applied after verifying one exact name/contact/channel duplicate.
+-- Retain original source rows in private import staging for full provenance.
 DO $$
-DECLARE canonical uuid := '1d6ee869-a623-4275-866c-d7fbaf5d6a7a';
-        duplicate uuid := '93d5b2a7-5199-42c4-91bc-e99ffbcc42c9';
+DECLARE duplicates integer; k uuid; d uuid; token text;
 BEGIN
- IF NOT EXISTS (
-   SELECT 1 FROM kadr_private.clients a JOIN kadr_private.clients b ON a.id=canonical AND b.id=duplicate
-   WHERE lower(btrim(a.name))=lower(btrim(b.name))
-     AND lower(btrim(a.contact))=lower(btrim(b.contact))
-     AND lower(btrim(coalesce(a.channel,'')))=lower(btrim(coalesce(b.channel,''))
- ) THEN RAISE EXCEPTION 'Duplicate identity assumptions no longer hold'; END IF;
- IF (SELECT count(*) FROM kadr_private.orders WHERE client_id IN(canonical,duplicate))<>2
- THEN RAISE EXCEPTION 'Expected exactly two linked orders'; END IF;
- UPDATE kadr_private.orders SET client_id=canonical WHERE client_id=duplicate;
- DELETE FROM kadr_private.clients WHERE id=duplicate;
+ SELECT count(*) INTO duplicates FROM (
+  SELECT lower(btrim(contact)) normalized
+  FROM kadr_private.clients
+  WHERE nullif(btrim(contact),'') IS NOT NULL
+  GROUP BY lower(btrim(contact))
+  HAVING count(*)>1
+ ) q;
+ IF duplicates>1 THEN RAISE EXCEPTION 'Multiple duplicate contact groups require manual reconciliation'; END IF;
+ IF duplicates=1 THEN
+  SELECT lower(btrim(contact)) INTO token
+  FROM kadr_private.clients
+  WHERE nullif(btrim(contact),'') IS NOT NULL
+  GROUP BY lower(btrim(contact))
+  HAVING count(*)>1;
+  IF (SELECT count(*) FROM kadr_private.clients WHERE lower(btrim(contact))=token)<>2
+   OR (SELECT count(DISTINCT lower(btrim(name))) FROM kadr_private.clients WHERE lower(btrim(contact))=token)<>1
+   OR (SELECT count(DISTINCT lower(btrim(coalesce(channel,'')))) FROM kadr_private.clients WHERE lower(btrim(contact))=token)<>1
+  THEN RAISE EXCEPTION 'Duplicate contacts do not have identical identity attributes'; END IF;
+  SELECT c.id INTO k FROM kadr_private.clients c
+   JOIN kadr_private.orders o ON o.client_id=c.id
+   WHERE lower(btrim(c.contact))=token ORDER BY o.id LIMIT 1;
+  SELECT id INTO d FROM kadr_private.clients WHERE lower(btrim(contact))=token AND id<>k;
+  IF k IS NULL OR d IS NULL
+   OR (SELECT count(*) FROM kadr_private.orders WHERE client_id IN (k,d))<>2
+  THEN RAISE EXCEPTION 'Expected two linked orders'; END IF;
+  UPDATE kadr_private.orders SET client_id=k WHERE client_id=d;
+  DELETE FROM kadr_private.clients WHERE id=d;
+ END IF;
 END $$;
 
 -- Keep sequence higher than imported IDs AND any rollback-smoke values.
