@@ -53,7 +53,7 @@ const val=x=>x==null||x===''?'—':String(x);
 const date=x=>{if(!x)return '—';const d=new Date(x);return Number.isFinite(d.valueOf())?d.toLocaleDateString('ru-RU',{timeZone:'Asia/Tbilisi'}):String(x)};
 const FIELDS={
 orders:[['id','ID'],['status','статус'],['product','продукт'],['agreed_price','согласовано'],['next_action','следующий шаг']],
-financials:[['id','заказ'],['agreed_price','согласовано'],['received','получено'],['tips','чаевые'],['debt','долг'],['verified_profit','прибыль']],
+financials:[['id','заказ'],['agreed_price','согласовано'],['received','получено'],['tips','чаевые'],['debt','долг'],['actual_profit','прибыль']],
 payments:[['id','ID'],['order_id','заказ'],['effective_date','дата'],['received','получено'],['tips','чаевые']],
 expenses:[['id','ID'],['order_id','заказ'],['category','категория'],['amount','сумма'],['fact_type','вид']],
 production:[['id','ID'],['order_id','заказ'],['sku','материал'],['good_sheets','годные'],['waste_sheets','брак'],['ink_cost','чернила']],
@@ -121,7 +121,7 @@ async function load(force=false){
  catch(e){$('status').textContent='';$('view').innerHTML='<p class="alert error" role="alert">'+h(e.message)+'</p><button class="btn subtle" id="retry">повторить</button>';$('retry').onclick=()=>load(true)}
  finally{busy=false}
 }
-function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='verified_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date')return date(x);return val(x)}
+function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='actual_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date')return date(x);return val(x)}
 function render(){
  const data=cache[tab]||[],cols=FIELDS[tab]||[['id','ID']];
  const q=filter.trim().toLocaleLowerCase('ru');
