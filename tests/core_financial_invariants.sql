@@ -1,5 +1,5 @@
 do $$
-declare u uuid:=gen_random_uuid(); c jsonb; o jsonb; pay jsonb; oid text; sku text:='CORE-TEST-FINITE'; rev bigint; profit numeric;
+declare u uuid:=gen_random_uuid(); c jsonb; o jsonb; pay jsonb; oid text; sku text:='CORE-TEST-FINITE'; rev bigint; profit numeric; original_orders bigint:=(select count(*) from kadr_private.orders); original_payments bigint:=(select count(*) from kadr_private.payments);
 begin
  begin
  insert into auth.users(id,aud,role,email) values(u,'authenticated','authenticated','core-invariants-'||u||'@example.invalid');
@@ -29,6 +29,6 @@ begin
  begin perform kadr_private.create_client(gen_random_uuid(),'{"name":"Forbidden"}'); raise exception 'TEST_FAILED'; exception when insufficient_privilege then null; end;
  raise exception 'CORE_ROLLBACK' using errcode='PZ001';
  exception when sqlstate 'PZ001' then if sqlerrm<>'CORE_ROLLBACK' then raise; end if; end;
- if exists(select 1 from auth.users where id=u) or exists(select 1 from kadr_private.material_skus where id=sku) or (select writes_enabled from kadr_private.core_state) then raise exception 'rollback failed'; end if;
+ if exists(select 1 from auth.users where id=u) or exists(select 1 from kadr_private.material_skus where id=sku) or (select writes_enabled from kadr_private.core_state) or (select count(*) from kadr_private.orders)<>original_orders or (select count(*) from kadr_private.payments)<>original_payments then raise exception 'rollback failed'; end if;
 end $$;
 select 'passed' as invariants_smoke,(select count(*) from kadr_private.orders) as orders,(select writes_enabled from kadr_private.core_state) as writes_enabled;
