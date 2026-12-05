@@ -40,7 +40,7 @@ function value(field,el){
  if(!x){if(field.required)throw Error('заполни поле: '+field.title);return undefined}
  if(field.type==='money'||field.type==='quantity'||field.type==='integer'){
   const n=Number(x);
-  if(!Number.isFinite(n)||n<0||(field.type==='money'&&Math.round(n*100)!==n*100)||(field.type==='integer'&&!Number.isInteger(n)))throw Error('некорректное число: '+field.title);
+  if(!Number.isFinite(n)||n<0||(field.type==='money'&&Math.abs(Math.round(n*100)-n*100)>1e-7)||(field.type==='integer'&&!Number.isInteger(n)))throw Error('некорректное число: '+field.title);
   return n
  }
  if(field.name==='writeoff_ids')return x.split(',').map(y=>y.trim()).filter(Boolean);
