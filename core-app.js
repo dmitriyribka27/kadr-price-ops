@@ -119,6 +119,23 @@ function show(row){
  const actionHtml=allowed&&rowActions.length?'<div class="row" style="margin:18px 0">'+rowActions.map(op=>'<button class="btn subtle" data-operation="'+op+'">'+h(window.KadrCoreForms.specs[op].title)+'</button>').join('')+'</div>':'';
  const parts=Object.entries(row).filter(([k])=>k!=='legacy_fields'&&k!=='price_snapshot'&&k!=='source_row');
  $('drawer-root').innerHTML='<div class="overlay" id="overlay"><aside class="drawer" role="dialog" aria-modal="true" aria-label="подробности записи"><div class="split"><h2>'+h(row.id||row.name||'запись')+'</h2><button class="btn subtle" id="close">закрыть</button></div><p class="muted">источник: Supabase · '+h(tab)+'</p>'+actionHtml+'<div class="detailgrid">'+parts.map(([k,v])=>'<div><small>'+h(k)+'</small><strong>'+h(typeof v==='object'&&v!==null?JSON.stringify(v):val(v))+'</strong></div>').join('')+'</div></aside></div>';
+ if(tab==='catalog'){
+  const panel=document.createElement('section');panel.className='panel';panel.style.marginTop='18px';
+  panel.innerHTML='<h2>проверка тарифа</h2><p class="muted">расчёт по утверждённому прайсу с учётом даты и тиража; не является согласованной ценой клиента</p><div class="row"><label>количество<input id="quote-quantity" type="number" min="1" max="1000000" step="1" value="1"></label><label>дата<input id="quote-date" type="date"></label><button type="button" class="btn subtle" id="quote-request">проверить цену</button></div><div id="quote-result" role="status"></div>';
+  $('drawer-root').querySelector('.drawer').append(panel);
+  $('quote-date').value=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tbilisi'});
+  $('quote-request').onclick=async()=>{
+   const quantity=Number($('quote-quantity').value),on=$('quote-date').value;
+   if(!Number.isInteger(quantity)||quantity<1||quantity>1000000||!/^\\d{4}-\\d{2}-\\d{2}$/.test(on)){$('quote-result').textContent='укажи корректное количество и дату';return}
+   const button=$('quote-request');button.disabled=true;$('quote-result').textContent='расчёт…';
+   try{
+    const quote=await request('/rest/v1/rpc/kadr_quote',{method:'POST',body:{p_sku:row.id,p_quantity:quantity,p_on:on}});
+    const promo=quote.promo_per_sku===null?'':' · акция: '+money(quote.promo_per_sku);
+    $('quote-result').innerHTML='<p class="alert"><strong>'+h(money(quote.display_per_sku))+' за '+h(quote.sale_unit||'SKU')+'</strong>'+h(promo)+'<br>'+h(quote.warning)+'</p><p class="muted">версия: '+h(quote.version)+' · пример: '+h(quote.indicative_total===null?'требует отдельной сметы':money(quote.indicative_total))+'</p>';
+   }catch(err){$('quote-result').textContent='не удалось получить тариф: '+err.message}
+   finally{button.disabled=false}
+  };
+ }
  const close=()=>{$('drawer-root').innerHTML=''};document.querySelectorAll('[data-operation]').forEach(b=>b.onclick=()=>openAction(b.dataset.operation,row));$('close').onclick=close;$('overlay').onclick=e=>{if(e.target.id==='overlay')close()};$('close').focus();
 }
 async function signOut(){
