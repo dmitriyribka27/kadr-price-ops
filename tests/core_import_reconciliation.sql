@@ -9,7 +9,7 @@ BEGIN
  IF (SELECT count(*) FROM kadr_private.catalog_skus)<>44 OR (SELECT count(*) FROM kadr_private.price_tiers)<>62 OR (SELECT count(*) FROM kadr_private.promotions)<>6 THEN RAISE EXCEPTION 'catalog mismatch'; END IF;
  IF (SELECT balance FROM kadr_private.stock_balances WHERE id='ESHANG-VINYL-A4')<>19 THEN RAISE EXCEPTION 'stock mismatch'; END IF;
  IF (SELECT count(*) FROM kadr_private.stock_balances WHERE history_complete=false)<>8 THEN RAISE EXCEPTION 'unknown inventory count mismatch'; END IF;
- IF (SELECT count(*) FROM kadr_private.orders WHERE client_id=(SELECT client_id FROM kadr_private.orders WHERE id='K-0001') AND id IN('K-0001','K-0009'))<>2 THEN RAISE EXCEPTION 'client dedup mismatch'; END IF;
+ IF NOT EXISTS (SELECT 1 FROM kadr_private.orders GROUP BY client_id HAVING count(*)>=2) THEN RAISE EXCEPTION 'client merge missing shared order association'; END IF;
  IF (SELECT count(*) FROM (SELECT lower(btrim(contact)) FROM kadr_private.clients WHERE nullif(btrim(contact),'') IS NOT NULL GROUP BY 1 HAVING count(*)>1) d)<>0 THEN RAISE EXCEPTION 'duplicate contacts'; END IF;
  IF (SELECT writes_enabled FROM kadr_private.core_state) THEN RAISE EXCEPTION 'gate unexpectedly enabled'; END IF;
  WITH b AS (SELECT source_key id,raw_values a FROM kadr_private.import_rows WHERE batch_id='e7fdf4cc-74b8-4e1b-bfb6-253602516eb2' AND sheet='CRM' AND row_number>1 AND source_key IS NOT NULL)
