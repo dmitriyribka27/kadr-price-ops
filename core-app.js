@@ -119,9 +119,56 @@ async function signOut(){
 }
 function login(){
  $('root').innerHTML='<section class="login panel"><h1>вход в CORE</h1><p class="muted">доступ только для сотрудников студии, подтверждённых администратором.</p><form id="login-form" class="stack"><label>электронная почта<input name="email" type="email" autocomplete="username" required></label><label>пароль<input name="password" type="password" autocomplete="current-password" required></label><button class="btn brand" type="submit">войти</button></form><p id="login-message" role="alert"></p></section>';
+ const reset=document.createElement('button');reset.type='button';reset.className='btn subtle';reset.style.marginTop='12px';reset.textContent='установить или восстановить пароль';
+ $('login-form').after(reset);
+ reset.onclick=async()=>{
+  const email=$('login-form').elements.namedItem('email').value.trim();
+  if(!email){$('login-message').textContent='сначала укажи почту';return}
+  reset.disabled=true;try{await requestPasswordReset(email);$('login-message').textContent='если адрес зарегистрирован, на почту отправлена ссылка для установки пароля'}
+  catch(e){$('login-message').textContent='ошибка запроса: '+e.message}finally{reset.disabled=false}
+ };
  $('login-form').onsubmit=async e=>{e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');btn.disabled=true;$('login-message').textContent='проверка…';try{await signIn(form.elements.namedItem('email').value.trim(),form.elements.namedItem('password').value);form.elements.namedItem('password').value='';app();await load()}catch(err){$('login-message').textContent='вход не выполнен: '+err.message}finally{btn.disabled=false}};
 }
-async function init(){const s=saved();if(s){access=s.access;refresh=s.refresh;try{await session();app();await load();return}catch{access=refresh=null;persist()}}login()}
+async function requestPasswordReset(email){
+ const reply=await fetch(URL+'/auth/v1/recover?redirect_to='+encodeURIComponent(location.origin+location.pathname),{
+   method:'POST',headers:{'apikey':KEY,'Content-Type':'application/json'},
+   body:JSON.stringify({email}),cache:'no-store'
+ });
+ const data=await reply.json().catch(()=>({}));
+ if(!reply.ok)throw Error(data.msg||data.error_description||data.message||'ошибка отправки');
+}
+function passwordForm(){
+ $('navigation').hidden=true;
+ $('root').innerHTML='<section class="login panel"><h1>создать пароль</h1><p class="muted">подтверди новый пароль для твоей учётной записи КАДР CORE.</p>'+
+ '<form id="password-form" class="stack"><label>новый пароль<input name="password" type="password" minlength="12" autocomplete="new-password" required></label><label>повтори пароль<input name="confirmation" type="password" minlength="12" autocomplete="new-password" required></label><button class="btn brand" type="submit">сохранить пароль</button></form><p id="password-message" role="alert"></p></section>';
+ $('password-form').onsubmit=async e=>{
+  e.preventDefault();const form=e.currentTarget,pass=form.elements.namedItem('password').value;
+  if(pass!==form.elements.namedItem('confirmation').value){$('password-message').textContent='пароли не совпадают';return}
+  const button=form.querySelector('button');button.disabled=true;
+  try{
+   await request('/auth/v1/user',{method:'PUT',body:{password:pass},retry:false});
+   await session();app();await load()
+  }catch(err){$('password-message').textContent='не получилось сохранить пароль: '+err.message}
+  finally{button.disabled=false;form.elements.namedItem('password').value='';form.elements.namedItem('confirmation').value=''}
+ };
+}
+async function init(){
+ // GoTrue email invitations and recovery use the URL fragment. Remove secrets
+ // from the address immediately; never log them or expose them to any external script.
+ const callback=new URLSearchParams(location.hash.replace(/^#/,''));
+ if(callback.has('error')||callback.has('error_description')){
+  history.replaceState(null,'',location.pathname);
+  login();$('login-message').textContent='ссылка подтверждения недействительна: '+(callback.get('error_description')||callback.get('error'));return;
+ }
+ if(callback.has('access_token')&&callback.has('refresh_token')){
+  const intent=callback.get('type');
+  access=callback.get('access_token');refresh=callback.get('refresh_token');persist();
+  history.replaceState(null,'',location.pathname);
+  if(intent==='recovery'||intent==='invite'){passwordForm();return}
+  try{await session();app();await load();return}catch(e){access=refresh=null;persist();login();$('login-message').textContent='сессия не принята: '+e.message;return}
+ }
+ const s=saved();if(s){access=s.access;refresh=s.refresh;try{await session();app();await load();return}catch{access=refresh=null;persist()}}login()
+}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('drawer-root').firstChild)$('drawer-root').innerHTML=''});
 init();
 })();
