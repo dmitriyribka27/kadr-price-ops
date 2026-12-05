@@ -24,7 +24,7 @@ receipts:[['id','ID'],['sku','SKU'],['quantity','количество'],['status
 writeoffs:[['id','ID'],['sku','SKU'],['quantity','количество'],['status','статус']]
 };
 const TABS=[['orders','CRM'],['financials','финансы'],['payments','платежи'],['production','производство'],['stock','склад'],['catalog','прайс'],['expenses','расходы'],['design','дизайн'],['content','контент'],['decisions','решения'],['clients','клиенты'],['materials','материалы'],['receipts','приход'],['writeoffs','списания']];
-let access=null,refresh=null,who=null,tab='orders',cache={},filter='',busy=false;
+let access=null,refresh=null,who=null,tab='orders',cache={},filter='',loadGeneration=0;
 function saved(){try{const raw=sessionStorage.getItem('kadr-core-session');return raw?JSON.parse(raw):null}catch{return null}}
 function persist(){try{if(access&&refresh)sessionStorage.setItem('kadr-core-session',JSON.stringify({access,refresh}));else sessionStorage.removeItem('kadr-core-session')}catch{}}
 async function request(path,opts={}){
@@ -71,11 +71,20 @@ function app(){
  $('root').innerHTML='<div class="split"><div><h1>'+h(TABS.find(x=>x[0]===tab)[1])+'</h1><p class="muted">данные Supabase · доступ по роли</p></div><span class="pill '+(who.writes_enabled?'ok':'')+'">'+(who.writes_enabled?'запись включена':'только просмотр · миграция')+'</span></div><div id="status" role="status" class="muted">загрузка…</div><section id="view"></section>';
 }
 async function load(force=false){
- if(busy)return;busy=true;
- $('status').textContent='загрузка данных…';
- try{if(force||!cache[tab])cache[tab]=await read(tab);render();$('status').textContent='записей: '+cache[tab].length}
- catch(e){$('status').textContent='';$('view').innerHTML='<p class="alert error" role="alert">'+h(e.message)+'</p><button class="btn subtle" id="retry">повторить</button>';$('retry').onclick=()=>load(true)}
- finally{busy=false}
+ const requestedTab=tab;
+ const generation=++loadGeneration;
+ const status=$('status');if(status)status.textContent='загрузка данных…';
+ try{
+  if(force||!cache[requestedTab])cache[requestedTab]=await read(requestedTab);
+  // Do not show results from a previously selected tab after rapid navigation.
+  if(generation!==loadGeneration||requestedTab!==tab||!who)return;
+  render();$('status').textContent='записей: '+cache[requestedTab].length;
+ }catch(e){
+  if(generation!==loadGeneration||requestedTab!==tab||!who)return;
+  $('status').textContent='';
+  $('view').innerHTML='<p class="alert error" role="alert">'+h(e.message)+'</p><button class="btn subtle" id="retry">повторить</button>';
+  $('retry').onclick=()=>load(true);
+ }
 }
 function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='actual_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date')return date(x);return val(x)}
 function render(){
@@ -113,7 +122,7 @@ function show(row){
  const close=()=>{$('drawer-root').innerHTML=''};document.querySelectorAll('[data-operation]').forEach(b=>b.onclick=()=>openAction(b.dataset.operation,row));$('close').onclick=close;$('overlay').onclick=e=>{if(e.target.id==='overlay')close()};$('close').focus();
 }
 async function signOut(){
- const token=access;access=refresh=null;who=null;cache={};persist();
+ const token=access;access=refresh=null;who=null;cache={};loadGeneration++;persist();
  if(token)fetch(URL+'/auth/v1/logout',{method:'POST',headers:{'apikey':KEY,Authorization:'Bearer '+token}}).catch(()=>{});
  $('navigation').hidden=true;$('logout').hidden=true;$('identity').textContent='закрытый доступ';$('drawer-root').innerHTML='';login();
 }
