@@ -13,7 +13,8 @@ financials:[['id','заказ'],['agreed_price','согласовано'],['rece
 payments:[['id','ID'],['order_id','заказ'],['effective_date','дата'],['received','получено'],['tips','чаевые']],
 expenses:[['id','ID'],['order_id','заказ'],['category','категория'],['amount','сумма'],['fact_type','вид']],
 production:[['id','ID'],['order_id','заказ'],['sku','материал'],['good_sheets','годные'],['waste_sheets','брак'],['ink_cost','чернила']],
-stock:[['id','SKU'],['name','материал'],['received','приход'],['written_off','списано'],['balance','остаток'],['control','контроль']],
+stock:[['id','SKU'],['name','материал'],['received','приход'],['written_off','списано'],['balance','остаток'],['control','контроль'],['counted_quantity','подсчитано'],['counted_on','дата подсчёта']],
+inventory:[['id','ID'],['sku','SKU'],['counted_on','дата'],['quantity','подсчитано'],['evidence','основание']],
 catalog:[['id','SKU'],['category','категория'],['name','позиция'],['price_model','модель'],['status','статус']],
 materials:[['id','ID'],['name','материал'],['format','формат'],['pack_price','упаковка'],['status','статус']],
 design:[['id','ID'],['order_id','заказ'],['title','задача'],['status','статус']],
@@ -23,7 +24,7 @@ clients:[['name','клиент'],['contact','контакт'],['channel','кан
 receipts:[['id','ID'],['sku','SKU'],['quantity','количество'],['status','статус']],
 writeoffs:[['id','ID'],['sku','SKU'],['quantity','количество'],['status','статус']]
 };
-const TABS=[['orders','CRM'],['financials','финансы'],['payments','платежи'],['production','производство'],['stock','склад'],['catalog','прайс'],['expenses','расходы'],['design','дизайн'],['content','контент'],['decisions','решения'],['clients','клиенты'],['materials','материалы'],['receipts','приход'],['writeoffs','списания']];
+const TABS=[['orders','CRM'],['financials','финансы'],['payments','платежи'],['production','производство'],['stock','склад'],['inventory','инвентаризация'],['catalog','прайс'],['expenses','расходы'],['design','дизайн'],['content','контент'],['decisions','решения'],['clients','клиенты'],['materials','материалы'],['receipts','приход'],['writeoffs','списания']];
 let access=null,refresh=null,who=null,tab='orders',cache={},filter='',loadGeneration=0;
 function saved(){try{const raw=sessionStorage.getItem('kadr-core-session');return raw?JSON.parse(raw):null}catch{return null}}
 function persist(){try{if(access&&refresh)sessionStorage.setItem('kadr-core-session',JSON.stringify({access,refresh}));else sessionStorage.removeItem('kadr-core-session')}catch{}}
@@ -86,12 +87,12 @@ async function load(force=false){
   $('retry').onclick=()=>load(true);
  }
 }
-function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='actual_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date')return date(x);return val(x)}
+function fmt(key,x){if(key==='agreed_price'||key==='amount'||key==='received'||key==='tips'||key==='debt'||key==='actual_profit'||key==='pack_price'||key==='ink_cost')return money(x);if(key==='effective_date'||key==='counted_on')return date(x);return val(x)}
 function render(){
- const createMap={orders:'create_order',clients:'create_client',payments:'record_payment',expenses:'record_expense',receipts:'record_receipt',writeoffs:'record_writeoff',production:'record_production'};
+ const createMap={orders:'create_order',clients:'create_client',payments:'record_payment',expenses:'record_expense',receipts:'record_receipt',writeoffs:'record_writeoff',production:'record_production',inventory:'record_inventory_count'};
  const createAction=createMap[tab];
  const canPreview=['admin','operator'].includes(who.role);
- const actionButton=createAction&&canPreview?'<button class="btn brand" id="create">'+(who.writes_enabled?'новая запись':'форма (запись закрыта)')+'</button>':'';
+ const actionButton=createAction&&canPreview&&(!window.KadrCoreForms.specs[createAction].admin||who.role==='admin')?'<button class="btn brand" id="create">'+(who.writes_enabled?'новая запись':'форма (запись закрыта)')+'</button>':'';
  const data=cache[tab]||[],cols=FIELDS[tab]||[['id','ID']];
  const q=filter.trim().toLocaleLowerCase('ru');
  const rows=q?data.filter(row=>Object.values(row).some(x=>typeof x==='string'&&x.toLocaleLowerCase('ru').includes(q))):data;
