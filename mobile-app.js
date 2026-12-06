@@ -173,4 +173,125 @@ async function openForm(op,context={}){
  onDone:async()=>{cache={};await session();await load(true)}});
 }
 
+function compose(id){
+ const order=(cache.order_cards||[]).find(o=>o.id===id);if(!order)return;
+ if(order.agreed_amount!=null){alert('для согласованного заказа нужна отдельная процедура изменения договорённости');return}
+ const existing=(cache.order_items||[]).filter(x=>x.order_id===id).sort((a,b)=>a.line_no-b.line_no);
+ const html='<div class="overlay"><aside class="drawer"><h2>состав '+esc(id)+'</h2><p class="subtle">состав чернового заказа. согласованную сумму эта форма не меняет.</p>'+
+ '<form id="composition" class="stack"><div id="composition-lines"></div>'+
+ button('+ позиция','addLine')+
+ '<label>основание правки<textarea name="evidence" required placeholder="согласование или источник"></textarea></label>'+
+ '<p id="composition-message" class="notice" role="status">'+(safe()?'':'до перехода на Supabase запись отключена')+'</p>'+
+ '<div class="row"><button class="button primary" type="submit" '+(!safe()?'disabled':'')+'>сохранить состав</button>'+
+ button('закрыть','closeDrawer')+'</div></form></aside></div>';
+ $('drawer-root').innerHTML=html;
+ function addLine(item={}){
+ const el=document.createElement('div');el.className='sheet-line';
+ el.innerHTML='<label>SKU (если есть)<input name="sku" value="'+esc(item.sku||'')+'"></label>'+
+ '<label>название / работа<input name="description" required value="'+esc(item.description||'')+'"></label>'+
+ '<div class="sheet-line-grid"><label>количество<input name="quantity" type="number" min="0.001" step="0.001" required value="'+esc(item.quantity??1)+'"></label>'+
+ '<label>единица<input name="unit" value="'+esc(item.unit||'шт')+'"></label></div>'+
+ '<label>цена за единицу, ₾ (если известна)<input name="unit_price" type="number" min="0" step="0.01" value="'+esc(item.unit_price??'')+'"></label>'+
+ '<label>примечание<input name="note" value="'+esc(item.note||'')+'"></label><button type="button" class="button secondary remove">удалить строку</button>';
+ el.querySelector('button.remove').onclick=()=>el.remove();$('composition-lines').append(el);
+ }
+ (existing.length?existing:[{}]).forEach(addLine);
+ $('composition').onsubmit=async event=>{
+ event.preventDefault();if(!safe())return;
+ const form=event.currentTarget,msg=$('composition-message');
+ const items=[];
+ try{
+ for(const el of $('composition-lines').children){
+ const v=x=>el.querySelector('[name="'+x+'"]').value.trim();
+ const entry={description:v('description'),quantity:Number(v('quantity'))};
+ if(!entry.description||!Number.isFinite(entry.quantity)||entry.quantity<=0)throw Error('название и количество обязательны');
+ for(const name of ['sku','unit','note'])if(v(name))entry[name]=v(name);
+ if(v('unit_price')!==''){const price=Number(v('unit_price'));if(!Number.isFinite(price)||price<0||price!==Math.round(price*100)/100)throw Error('цена должна быть в тетри');entry.unit_price=price}
+ items.push(entry);
+ }
+ const payload={order_id:id,expected_revision:order.revision,items,evidence:form.elements.evidence.value.trim()};
+ if(!payload.evidence)throw Error('нужно основание правки');
+ if(!confirm('сохранить состав? это действие попадёт в журнал CORE.'))return;
+ const submit=form.querySelector('[type=submit]');submit.disabled=true;msg.textContent='отправка…';
+ const reqId=form.dataset.requestId||(form.dataset.requestId=crypto.randomUUID());
+ try{await req('/rest/v1/rpc/kadr_command',{operation:'replace_order_items',request_id:reqId,payload})}
+ catch(err){msg.textContent='сервер не подтвердил: '+err.message+'; при повторе ключ запроса сохранится';submit.disabled=false;return}
+ $('drawer-root').textContent='';cache={};await session();await load(true);
+ }catch(err){msg.textContent=err.message}
+ };
+ // This button is inside the drawer; preserve its handler by delegated action.
+ window.KadrAddLine=addLine;
+}
+async function action(command){
+ try{
+ if(command==='reload')return load(true);
+ if(command==='openMenu')return toggleMenu();
+ if(command==='closeDrawer'){$('drawer-root').textContent='';return}
+ if(command==='addLine')return window.KadrAddLine?.();
+ if(command.startsWith('back:'))return navigate(command.slice(5));
+ if(command.startsWith('order:')){detail={kind:'order',id:command.slice(6)};return load()}
+ if(command.startsWith('client:')){detail={kind:'client',id:command.slice(7)};return load()}
+ if(command.startsWith('manage:')){manage=command.slice(7);detail=null;tab='management';filter='';toggleMenu(false);shell();return load()}
+ if(command.startsWith('date:')){chosen=command.slice(5);return renderCalendar()}
+ if(command.startsWith('month:')){month.setUTCMonth(month.getUTCMonth()+Number(command.slice(6)));return renderCalendar()}
+ if(command.startsWith('compose:'))return compose(command.slice(8));
+ if(command.startsWith('event:')){
+ const evt=(cache.today_actions||[]).find(x=>x.id===command.slice(6));if(!evt)return;
+ if(evt.entity==='заказ')return action('order:'+evt.source_id);
+ if(evt.entity==='задача'){manage='tasks';tab='management';detail=null;await load();return generic('tasks',evt.source_id)}
+ if(evt.entity==='дизайн'){manage='design';tab='management';detail=null;await load();return generic('design',evt.source_id)}
+ }
+ if(command.startsWith('generic:')){
+ const s=command.slice(8),i=s.indexOf(':');return generic(s.slice(0,i),s.slice(i+1));
+ }
+ if(command.startsWith('form:')){
+ const pieces=command.slice(5).split(':'),op=pieces[0],rest=pieces.slice(1).join(':');
+ let ctx={};
+ if(rest.startsWith('generic:')){
+  const sub=rest.slice(8),i=sub.indexOf(':'),resource=sub.slice(0,i),id=sub.slice(i+1);
+  ctx=(cache[resource]||[]).find(x=>String(x.id)===id)||{};
+ }else if(rest.startsWith('client:'))ctx.client_id=rest.slice(7);
+ else if(rest){
+  if(op==='create_order')ctx.client_id=rest;
+  else if(op==='record_payment')ctx.order_id=rest;
+  else if(op==='create_task'||op==='record_client_activity'){
+    ctx.order_id=rest;
+    ctx.client_id=(cache.order_cards||[]).find(x=>x.id===rest)?.client_id;
+  }else ctx=(cache.order_cards||[]).find(x=>x.id===rest)||{};
+ }
+ return openForm(op,ctx)
+ }
+ }catch(e){$('status').textContent=e.message;$('status').classList.add('error')}
+}
+async function logout(){
+ try{await req('/auth/v1/logout',{})}catch{}
+ access=refresh=user=null;persist();cache={};detail=null;seq++;$('drawer-root').textContent='';showLogin();
+}
+function initialize(){
+ $('login-form').onsubmit=async e=>{
+ e.preventDefault();const form=e.currentTarget,btn=form.querySelector('button');
+ btn.disabled=true;$('login-message').textContent='проверяем доступ…';
+ try{await signIn(form.elements.email.value.trim(),form.elements.password.value);cache={};shell();await load()}
+ catch(err){showLogin(err.message)}finally{btn.disabled=false}
+ };
+ document.querySelectorAll('.navbtn').forEach(btn=>btn.onclick=()=>navigate(btn.dataset.tab));
+ $('management-toggle').onclick=()=>toggleMenu();
+ $('management-close').onclick=()=>toggleMenu(false);
+ $('logout').onclick=logout;
+ $('management-grid').onclick=e=>{const b=e.target.closest('[data-action]');if(b)action(b.dataset.action)};
+ $('content').onclick=e=>{const b=e.target.closest('[data-action]');if(b)action(b.dataset.action)};
+ $('drawer-root').onclick=e=>{
+ if(e.target.classList.contains('overlay')){$('drawer-root').textContent='';return}
+ const b=e.target.closest('[data-action]');if(b)action(b.dataset.action);
+ };
+}
+async function start(){
+ initialize();const s=stored();
+ if(!s?.access||!s?.refresh)return showLogin();
+ access=s.access;refresh=s.refresh;
+ try{await session();shell();await load()}
+ catch(err){if(await renew()){try{await session();shell();await load();return}catch{}}showLogin('потребуется повторный вход')}
+}
+start();
+
 })();
