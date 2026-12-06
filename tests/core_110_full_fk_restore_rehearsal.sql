@@ -1,6 +1,6 @@
 -- CORE 1.1.0: isolate a complete logical relational graph in temporary tables.
 -- No additional Supabase project/branch, no changes to live data. Auth mapped as id-only.
--- This confirms all current private records reconstruct with 38 FK constraints.
+-- This confirms all current private records reconstruct with 43 FK constraints.
 -- It does NOT replay migrations in a clean project or recreate Auth/Storage.
 BEGIN;
 DO $restore$
@@ -32,7 +32,7 @@ BEGIN
       'REFERENCES auth.users','REFERENCES pg_temp.restore_auth_users'));
    fks_count:=fks_count+1;
  END LOOP;
- IF tables_count<>37 OR fks_count<>38 OR copied<1500
+ IF tables_count<>39 OR fks_count<>43 OR copied<1500
  THEN RAISE EXCEPTION 'unexpected graph: % tables % FKs % rows',tables_count,fks_count,copied; END IF;
  RAISE NOTICE 'RESTORE DRILL PASS: % tables, % rows, % foreign keys',tables_count,copied,fks_count;
 END $restore$;
