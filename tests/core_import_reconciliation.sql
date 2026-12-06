@@ -21,8 +21,15 @@ BEGIN
  OR o.status IS DISTINCT FROM b.a->>9;
  IF bad<>0 THEN RAISE EXCEPTION 'CRM/finance mismatches: %',bad; END IF;
  WITH b AS (SELECT source_key id,raw_values a FROM kadr_private.import_rows WHERE batch_id='e7fdf4cc-74b8-4e1b-bfb6-253602516eb2' AND sheet='Склад' AND row_number>1 AND source_key IS NOT NULL)
- SELECT count(*) INTO bad FROM b JOIN kadr_private.stock_balances s ON s.id=b.id WHERE nullif(b.a->>7,'')::numeric IS DISTINCT FROM s.balance OR (b.a->>6='да') IS DISTINCT FROM s.history_complete;
+ SELECT count(*) INTO bad FROM b JOIN kadr_private.stock_balances s ON s.id=b.id WHERE
+ (b.a->>6='да') IS DISTINCT FROM s.history_complete
+ OR (s.counted_on IS NULL AND nullif(b.a->>7,'')::numeric IS DISTINCT FROM s.balance)
+ OR (s.counted_on IS NOT NULL AND (
+   s.control IS DISTINCT FROM 'OK'
+   OR s.balance IS NULL
+   OR NOT EXISTS (SELECT 1 FROM kadr_private.inventory_counts ic WHERE ic.sku=s.id AND ic.counted_on=s.counted_on)
+ ));
  IF bad<>0 THEN RAISE EXCEPTION 'stock mismatches: %',bad; END IF;
  IF EXISTS(SELECT 1 FROM kadr_private.import_rows r JOIN kadr_private.production_batches p ON r.source_key=p.id WHERE r.batch_id='e7fdf4cc-74b8-4e1b-bfb6-253602516eb2' AND r.sheet='Производство' AND p.material_rate IS DISTINCT FROM round((r.raw_values->>7)::numeric,8)) THEN RAISE EXCEPTION 'unexplained precision mismatch'; END IF;
 END $$;
--- Run after any reimport. Source tails A/B rows 101+ inspected separately in backup.
+-- Historical values are compared only until a newer confirmed inventory count. After count, verify append-only provenance and valid balance instead of assuming the old unknown Google balance persists.\n-- Run after any reimport. Source tails A/B rows 101+ inspected separately in backup.
