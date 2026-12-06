@@ -28,6 +28,7 @@ writeoffs:[['id','ID'],['sku','SKU'],['quantity','количество'],['statu
 };
 const TABS=[['orders','CRM'],['financials','финансы'],['payments','платежи'],['production','производство'],['stock','склад'],['inventory','инвентаризация'],['catalog','прайс'],['expenses','расходы'],['design','дизайн'],['calendar','календарь'],['content','контент'],['content_metrics','метрики контента'],['decisions','решения'],['clients','клиенты'],['materials','материалы'],['receipts','приход'],['writeoffs','списания']];
 let access=null,refresh=null,who=null,tab='orders',cache={},filter='',loadGeneration=0;
+let selftestStarted=false;
 function saved(){try{const raw=sessionStorage.getItem('kadr-core-session');return raw?JSON.parse(raw):null}catch{return null}}
 function persist(){try{if(access&&refresh)sessionStorage.setItem('kadr-core-session',JSON.stringify({access,refresh}));else sessionStorage.removeItem('kadr-core-session')}catch{}}
 async function request(path,opts={}){
@@ -108,6 +109,19 @@ function render(){
  '<p class="muted" style="font-size:12px;margin-top:16px">неподтверждённые затраты и остатки отображаются как «—». изменение данных доступно только через проверенные операции CORE после завершения миграции.</p>';
  $('search').oninput=e=>{filter=e.target.value;const filtered=filter.trim()?data.filter(row=>Object.values(row).some(x=>typeof x==='string'&&x.toLocaleLowerCase('ru').includes(filter.trim().toLocaleLowerCase('ru')))):data;const table=$('items');if(table)table.innerHTML=rowHTML(filtered,cols);bindRows();};
  $('reload').onclick=()=>load(true);if(actionButton)$('create').onclick=()=>openAction(createAction);bindRows();
+ if(tab==='orders'&&!selftestStarted&&new URLSearchParams(location.search).get('selftest')==='1'){
+   selftestStarted=true;
+   const panel=document.createElement('section');panel.className='panel';panel.id='core-selftest';
+   panel.setAttribute('role','status');panel.innerHTML='<h2>диагностика CORE</h2><p>проверяем вход, серверные операции и откат тестовых данных…</p>';
+   $('view').prepend(panel);
+   request('/rest/v1/rpc/kadr_selftest',{method:'POST',body:{}})
+    .then(result=>{
+      if(!result||result.ok!==true||result.persistent_records_added!==0)throw Error('неожиданный ответ сервера');
+      panel.innerHTML='<h2>диагностика CORE: успешно</h2><p>администратор подтверждён; создание клиента, заказа, согласование цены и тестовый платёж выполнены и отменены внутри транзакции. записей добавлено: 0. рабочая запись по-прежнему закрыта.</p>';
+    })
+    .catch(err=>{panel.innerHTML='<h2>диагностика CORE: ошибка</h2><p>'+h(err.message)+'</p><p>рабочие данные не изменены. передай текст ошибки разработчику.</p>'});
+ }
+
 }
 function rowHTML(rows,cols){return rows.map((r,i)=>'<tr data-id="'+h(r.id)+'" data-i="'+i+'" tabindex="0">'+cols.map(([k])=>'<td>'+h(fmt(k,r[k]))+'</td>').join('')+'</tr>').join('')}
 function bindRows(){document.querySelectorAll('#items tr').forEach(el=>{const open=()=>{const id=el.dataset.id;const list=cache[tab]||[];const row=list.find(r=>String(r.id)===id);if(row)show(row)};el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}})}
@@ -142,7 +156,7 @@ function show(row){
  const close=()=>{$('drawer-root').innerHTML=''};document.querySelectorAll('[data-operation]').forEach(b=>b.onclick=()=>openAction(b.dataset.operation,row));$('close').onclick=close;$('overlay').onclick=e=>{if(e.target.id==='overlay')close()};$('close').focus();
 }
 async function signOut(){
- const token=access;access=refresh=null;who=null;cache={};loadGeneration++;persist();
+ const token=access;access=refresh=null;who=null;cache={};selftestStarted=false;loadGeneration++;persist();
  if(token)fetch(URL+'/auth/v1/logout',{method:'POST',headers:{'apikey':KEY,Authorization:'Bearer '+token}}).catch(()=>{});
  $('navigation').hidden=true;$('logout').hidden=true;$('identity').textContent='закрытый доступ';$('drawer-root').innerHTML='';login();
 }
