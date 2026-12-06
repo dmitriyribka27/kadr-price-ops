@@ -94,7 +94,7 @@ function renderOrder(){
  const lines=(cache.order_items||[]).filter(x=>x.order_id===o.id).sort((a,b)=>a.line_no-b.line_no);
  const tasks=(cache.tasks||[]).filter(x=>x.order_id===o.id);
  const activities=(cache.activities||[]).filter(x=>x.order_id===o.id);
- const lockedComposition=o.agreed_amount!=null;
+ const lockedComposition=o.agreed_amount!=null||!['Новая','Уточняем','Расчёт отправлен','Ждём ответа','Отложено'].includes(o.status)||num(o.received_amount)>0;
  $('content').innerHTML=button('← заказы','back:orders')+
  '<div class="detail-head" style="margin-top:16px"><h1>заказ '+esc(o.id)+'</h1>'+badge(o.status)+'<p class="subtle">'+esc(o.product||'не указан')+'</p></div>'+
  sect('клиент','<div class="card"><h2>'+esc(o.client_name||'не указан')+'</h2>'+button('карточка','client:'+o.client_id)+'</div>')+
