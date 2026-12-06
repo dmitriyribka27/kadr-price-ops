@@ -54,11 +54,17 @@ function renderToday(){
  const group=fn=>actions.filter(fn).sort((a,b)=>new Date(a.due_at)-new Date(b.due_at));
  const draw=a=>record('event:'+a.id,a.title||a.kind,dtime(a.due_at)+' · '+a.kind,'',a.status);
  const pending=orders.filter(x=>['Уточняем','Ждём ответа'].includes(x.status));
- $('content').innerHTML=head('сегодня',dtime(now+'T12:00:00+04:00'))+
- '<div class="grid three">'+metric('получено сегодня',gel(sum(payments.filter(x=>x.effective_date===now),'received')))+metric('в работе',orders.filter(x=>x.status==='В работе').length)+metric('ожидают ответа',pending.length)+'</div>'+
- sect('просрочено',group(x=>iso(x.due_at)<now).length?'<div class="list">'+group(x=>iso(x.due_at)<now).map(draw).join('')+'</div>':blank('подтверждённых просроченных действий нет'))+
- sect('на сегодня',group(x=>iso(x.due_at)===now).length?'<div class="list">'+group(x=>iso(x.due_at)===now).map(draw).join('')+'</div>':blank('задач с подтверждённым сроком на сегодня нет'))+
- sect('ожидают ответа',pending.length?'<div class="list">'+pending.map(x=>record('order:'+x.id,x.client_name||x.id,x.id+' · '+(x.product||''),'',x.status)).join('')+'</div>':blank('нет обращений в ожидании'))+locked();
+ const awaiting=orders.filter(x=>x.status==='Ждём ответа');
+ const clarifying=orders.filter(x=>x.status==='Уточняем');
+ const overdue=group(x=>iso(x.due_at)<now),due=group(x=>iso(x.due_at)===now);
+ const pendingCards=pending.slice(0,5).map(x=>record('order:'+x.id,x.client_name||x.id,x.id+' · '+(x.product||''),'',x.status)).join('');
+ $('content').innerHTML=head('сегодня',new Date().toLocaleDateString('ru-RU',{timeZone:'Asia/Tbilisi',day:'numeric',month:'long',year:'numeric'}))+
+ '<div class="grid three">'+metric('получено сегодня',gel(sum(payments.filter(x=>x.effective_date===now),'received')))+metric('в работе',orders.filter(x=>x.status==='В работе').length)+metric('ждут ответа',awaiting.length)+'</div>'+
+ (clarifying.length?'<p class="notice" style="margin-top:10px">на уточнении: '+clarifying.length+' обращений</p>':'')+
+ sect('просрочено',overdue.length?'<div class="list">'+overdue.map(draw).join('')+'</div>':blank('подтверждённых просроченных действий нет'))+
+ sect('на сегодня',due.length?'<div class="list">'+due.map(draw).join('')+'</div>':blank('задач с подтверждённым сроком на сегодня нет'))+
+ sect('требуют ответа или уточнения',pending.length?'<div class="list">'+pendingCards+'</div>'+
+ (pending.length>5?'<div class="sheet-actions">'+button('все '+pending.length+' обращений','back:orders')+'</div>':''):blank('нет обращений, ожидающих ответа или уточнения'))+locked();
 }
 function renderOrders(){
  const a=(cache.order_cards||[]).filter(x=>(!filter||String([x.id,x.client_name,x.product].join(' ')).toLowerCase().includes(filter.toLowerCase())));
