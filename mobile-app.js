@@ -88,4 +88,89 @@ function renderFinance(){
  '<div class="sheet-actions">'+button('записать платёж','form:record_payment',true,!safe())+button('все платежи','manage:payments')+button('все расходы','manage:expenses')+'</div>'+locked();
 }
 
+function value(k,v){return '<div class="value-row"><span>'+esc(k)+'</span><span>'+esc(v==null?'не указано':v)+'</span></div>'}
+function renderOrder(){
+ const o=(cache.order_cards||[]).find(x=>x.id===detail.id);if(!o){detail=null;return renderOrders()}
+ const lines=(cache.order_items||[]).filter(x=>x.order_id===o.id).sort((a,b)=>a.line_no-b.line_no);
+ const tasks=(cache.tasks||[]).filter(x=>x.order_id===o.id);
+ const activities=(cache.activities||[]).filter(x=>x.order_id===o.id);
+ const lockedComposition=o.agreed_amount!=null;
+ $('content').innerHTML=button('← заказы','back:orders')+
+ '<div class="detail-head" style="margin-top:16px"><h1>заказ '+esc(o.id)+'</h1>'+badge(o.status)+'<p class="subtle">'+esc(o.product||'не указан')+'</p></div>'+
+ sect('клиент','<div class="card"><h2>'+esc(o.client_name||'не указан')+'</h2>'+button('карточка','client:'+o.client_id)+'</div>')+
+ sect('состав заказа','<div class="card">'+(lines.length?lines.map(i=>value(i.description+' · '+i.quantity+' '+(i.unit||''),gel(i.unit_price))).join(''):blank('детальный состав не заполнен'))+
+ (o.parameters?'<p class="subtle">'+esc(o.parameters)+'</p>':'')+
+ (!lockedComposition?button('изменить состав','compose:'+o.id,false,!safe()):'')+'</div>')+
+ (o.design_summary?sect('дизайн','<div class="card">'+value('этап',o.design_summary.status)+value('задача',o.design_summary.title)+'</div>'):'')+
+ sect('деньги','<div class="card">'+value('согласовано',gel(o.agreed_amount))+value('получено',gel(o.received_amount))+value('чаевые',gel(o.tips))+value('осталось',gel(o.outstanding_amount))+
+ '<div class="sheet-actions">'+button('добавить платёж','form:record_payment:'+o.id,true,!safe())+
+ (lockedComposition?'':button('согласовать цену','form:agree_order_price:'+o.id,false,!safe()))+'</div></div>')+
+ sect('сроки','<div class="card">'+value('следующее действие',o.next_action)+value('срок',dtime(o.next_action_at))+
+ value('производство',dtime(o.production_deadline))+value('выдача',dtime(o.delivery_at))+
+ '<div class="sheet-actions">'+button('редактировать','form:update_order:'+o.id,false,!safe())+button('статус','form:change_order_status:'+o.id,false,!safe())+'</div></div>')+
+ sect('задачи',tasks.length?'<div class="list">'+tasks.map(x=>record('task:'+x.id,x.title,dtime(x.due_at),'',x.status)).join('')+'</div>':blank('нет подтверждённых задач'))+
+ sect('история общения',activities.length?'<div class="card">'+activities.map(x=>value(dtime(x.happened_at)+' · '+x.channel,x.summary)).join('')+'</div>':blank('нет подтверждённых сообщений'))+
+ '<div class="sheet-actions">'+button('новая задача','form:create_task:'+o.id,false,!safe())+
+ button('добавить факт общения','form:record_client_activity:'+o.id,false,!safe())+'</div>'+locked();
+}
+function renderClient(){
+ const c=(cache.client_cards||[]).find(x=>String(x.id)===detail.id);if(!c){detail=null;return renderClients()}
+ const orders=(cache.order_cards||[]).filter(x=>x.client_id===c.id);
+ const acts=(cache.activities||[]).filter(x=>x.client_id===c.id).sort((a,b)=>new Date(b.happened_at)-new Date(a.happened_at));
+ const tasks=(cache.tasks||[]).filter(x=>x.client_id===c.id);
+ $('content').innerHTML=button('← клиенты','back:clients')+
+ '<div class="detail-head" style="margin-top:16px"><h1>'+esc(c.name)+'</h1><p class="subtle">'+esc(c.channel||'канал не указан')+'</p></div>'+
+ sect('контакт','<div class="card">'+value('связаться',c.contact||'нет контакта')+'</div>')+
+ sect('заказы',orders.length?'<div class="list">'+orders.map(x=>record('order:'+x.id,x.product||x.id,x.id,gel(x.agreed_amount),x.status)).join('')+'</div>':blank('заказов пока нет'))+
+ sect('задачи',tasks.length?'<div class="list">'+tasks.map(x=>record('task:'+x.id,x.title,dtime(x.due_at),'',x.status)).join('')+'</div>':blank('задач пока нет'))+
+ sect('история общения',acts.length?'<div class="card">'+acts.map(x=>value(dtime(x.happened_at)+' · '+x.channel,x.summary)).join('')+'</div>':blank('история пока не заполнена'))+
+ '<div class="sheet-actions">'+button('создать заказ','form:create_order:client:'+c.id,true,!safe())+
+ button('записать общение','form:record_client_activity:client:'+c.id,false,!safe())+
+ button('создать задачу','form:create_task:client:'+c.id,false,!safe())+'</div>'+locked();
+}
+function renderCalendar(){
+ const a=cache.today_actions||[],yr=month.getUTCFullYear(),mo=month.getUTCMonth();
+ const len=new Date(Date.UTC(yr,mo+1,0)).getUTCDate(),first=(new Date(Date.UTC(yr,mo,1)).getUTCDay()+6)%7;
+ let grid=['пн','вт','ср','чт','пт','сб','вс'].map(x=>'<span class="weekday">'+x+'</span>').join('');
+ for(let i=0;i<first;i++)grid+='<span></span>';
+ for(let i=1;i<=len;i++){
+ const key=yr+'-'+String(mo+1).padStart(2,'0')+'-'+String(i).padStart(2,'0');
+ const mark=a.some(x=>iso(x.due_at)===key);
+ grid+='<button type="button" class="day '+(chosen===key?'chosen':'')+'" data-action="date:'+key+'">'+i+(mark?'<span class="dot"></span>':'<span style="height:5px"></span>')+'</button>';
+ }
+ const selected=a.filter(x=>iso(x.due_at)===chosen);
+ const ahead=a.filter(x=>iso(x.due_at)>=today()).sort((x,y)=>new Date(x.due_at)-new Date(y.due_at)).slice(0,8);
+ const viewEvent=x=>record('event:'+x.id,x.title||x.kind,dtime(x.due_at)+' · '+x.kind,'',x.status);
+ $('content').innerHTML=head('календарь','только реальные даты',button('+ задача','form:create_task',true,!safe()))+
+ '<div class="card"><div class="calendar-bar">'+button('‹','month:-1')+'<span class="calendar-title">'+
+ esc(new Date(Date.UTC(yr,mo,15)).toLocaleDateString('ru-RU',{timeZone:'UTC',month:'long',year:'numeric'}))+
+ '</span>'+button('›','month:1')+'</div><div class="calendar-grid">'+grid+'</div></div>'+
+ sect('выбранный день',selected.length?'<div class="list">'+selected.map(viewEvent).join('')+'</div>':blank('подтверждённых задач на этот день нет'))+
+ sect('ближайшее',ahead.length?'<div class="list">'+ahead.map(viewEvent).join('')+'</div>':blank('сроков пока нет'))+locked();
+}
+function renderManagement(){
+ const source=manage||'stock',data=cache[source]||[];
+ const filtered=data.filter(row=>!filter||Object.values(row).some(x=>typeof x==='string'&&x.toLowerCase().includes(filter.toLowerCase())));
+ $('content').innerHTML=head(names[source]||source,'управление · '+data.length+' записей',button('☰ меню','openMenu'))+
+ (creates[source]?'<div class="sheet-actions">'+button('+ запись','form:'+creates[source],true,!safe())+'</div>':'')+
+ '<div class="searchbox"><input id="search" type="search" value="'+esc(filter)+'" placeholder="поиск по реестру" aria-label="поиск"></div>'+
+ (filtered.length?'<div class="list">'+filtered.slice(0,250).map(x=>record('generic:'+source+':'+x.id,String(x.id||x.name||'запись'),
+ Object.entries(x).filter(([k,v])=>k!=='id'&&v!=null&&typeof v!=='object').slice(0,3).map(([k,v])=>k+': '+v).join(' · '),'')).join('')+'</div>':blank('в реестре нет записей'))+locked();
+ bindSearch(renderManagement);
+}
+async function generic(resource,id){
+ const x=(cache[resource]||[]).find(x=>String(x.id)===id);if(!x)return;
+ const actions={design:['update_design_task'],content:['update_content','record_content_metrics'],tasks:['update_task'],payments:['reverse_payment']};
+ $('drawer-root').innerHTML='<div class="overlay"><aside class="drawer"><h2>'+esc(names[resource]||resource)+'</h2><div class="card">'+
+ Object.entries(x).map(([k,v])=>value(k,v==null?'не указано':typeof v==='object'?JSON.stringify(v):v)).join('')+'</div><div class="sheet-actions">'+
+ (actions[resource]||[]).map(op=>button(op,'form:'+op+':generic:'+resource+':'+id,false,!safe())).join('')+'</div>'+
+ button('закрыть','closeDrawer')+'</aside></div>';
+}
+async function openForm(op,context={}){
+ if(!window.KadrCoreForms)throw Error('формы CORE не загрузились');
+ return window.KadrCoreForms.open(op,{who:user,context,read,
+ send:(operation,request_id,payload)=>req('/rest/v1/rpc/kadr_command',{operation,request_id,payload}),
+ onDone:async()=>{cache={};await session();await load(true)}});
+}
+
 })();
