@@ -20,7 +20,7 @@ begin
   begin perform public.kadr_command('record_inventory_count',gen_random_uuid(),jsonb_build_object('sku',test_sku,'counted_on',d,'quantity',19,'evidence','duplicate'));raise exception 'recount without reason allowed';
   exception when invalid_parameter_value then if sqlerrm<>'required text: reason' then raise;end if;end;
   perform public.kadr_command('record_inventory_count',gen_random_uuid(),jsonb_build_object('sku',test_sku,'counted_on',d,'quantity',20,'evidence','synthetic recount','reason','corrected physical check'));
-  if jsonb_array_length(public.kadr_read('inventory',null,200))<>2 then raise exception 'count history mismatch';end if;
+  if (select count(*) from kadr_private.inventory_counts where sku=test_sku)<>2 then raise exception 'count history mismatch';end if;
   c:=public.kadr_command('create_client',gen_random_uuid(),'{"name":"synthetic"}');
   o:=public.kadr_command('create_order',gen_random_uuid(),jsonb_build_object('client_id',c->>'id','product','synthetic'));
   o:=public.kadr_command('agree_order_price',gen_random_uuid(),jsonb_build_object('id',o->>'id','expected_revision',1,'agreed_price',20,'evidence','synthetic'));
