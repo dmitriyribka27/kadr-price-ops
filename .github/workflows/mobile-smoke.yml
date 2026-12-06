@@ -1,0 +1,28 @@
+name: CORE mobile smoke
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile.html'
+      - 'mobile.css'
+      - 'mobile-app.js'
+      - 'core-actions.js'
+      - 'tests/mobile_navigation.cjs'
+      - '.github/workflows/mobile-smoke.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  mobile-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: JavaScript syntax
+        run: |
+          node --check mobile-app.js
+          node --check core-actions.js
+      - name: Navigation smoke without network or writes
+        run: node tests/mobile_navigation.cjs
