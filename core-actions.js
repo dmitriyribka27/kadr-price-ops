@@ -5,7 +5,7 @@ const F=(name,title,type,required,options)=>({name,title,type:type||'text',requi
 const S={
 create_client:{title:'новый клиент',tab:'clients',fields:[F('name','имя / проект','text',true),F('contact','контакт'),F('channel','канал'),F('additional_contacts','дополнительные контакты')]},
 create_order:{title:'новое обращение',tab:'orders',fields:[F('client_id','клиент','clients',true),F('product','продукт / запрос','text',true),F('parameters','параметры','textarea'),F('proposed_price','предложенная цена, ₾','money'),F('next_action','следующее действие'),F('assignee','ответственный')]},
-update_order:{title:'изменить обращение',tab:'orders',fromRow:true,fields:[F('parameters','параметры','textarea'),F('next_action','следующее действие'),F('next_action_at','срок действия','datetime-local'),F('production_deadline','срок производства','datetime-local'),F('assignee','ответственный'),F('proposed_price','предложенная цена, ₾','money')]},
+update_order:{title:'изменить обращение',tab:'orders',fromRow:true,fields:[F('parameters','параметры','textarea'),F('next_action','следующее действие'),F('next_action_at','срок действия','datetime-local'),F('production_deadline','срок производства','datetime-local'),F('delivery_at','дата и время выдачи','datetime-local'),F('assignee','ответственный'),F('proposed_price','предложенная цена, ₾','money')]},
 agree_order_price:{title:'согласовать цену',tab:'orders',fromRow:true,fields:[F('agreed_price','согласованная сумма, ₾','money',true),F('price_version','версия прайса'),F('evidence','подтверждение клиента / источник','textarea',true)]},
 amend_order_price:{title:'согласованная корректировка цены',tab:'orders',fromRow:true,admin:true,fields:[F('agreed_price','новая согласованная сумма, ₾','money',true),F('evidence','подтверждение клиента','textarea',true)]},
 change_order_status:{title:'изменить статус',tab:'orders',fromRow:true,fields:[F('status','новый статус','select',true,['Новая','Уточняем','Расчёт отправлен','Ждём ответа','Согласована','Оплачена','В работе','Готова','Выдана','Отложено','Закрыта без заказа']),F('evidence','основание','textarea',true)]},
@@ -75,6 +75,8 @@ async function open(name,opts){
  const close=document.createElement('button');close.type='button';close.className='btn subtle';close.textContent='закрыть';
  close.onclick=()=>{root.textContent=''};
  const fields=document.createElement('div');fields.className='stack';
+ const clearableForOrder=new Set(['parameters','next_action','next_action_at','production_deadline','delivery_at','assignee','proposed_price']);
+ const clearChoices=new Map();
  const refs={};
  const needed=[...new Set(spec.fields.map(f=>f.type).filter(x=>['clients','orders','stock'].includes(x)))];
  try{await Promise.all(needed.map(async n=>{refs[n]=await read(n)}))}
@@ -83,7 +85,15 @@ async function open(name,opts){
   const label=document.createElement('label');label.textContent=f.title;
   const initial=f.name==='status'&&name==='change_order_status'?undefined:f.name==='agreed_price'&&name==='agree_order_price'?undefined:f.name==='details'?(context.details&&typeof context.details==='object'?context.details.note||'':undefined):context[f.name];
   const el=inputElement(f,initial,refs);
-  label.append(el);fields.append(label)
+  label.append(el);fields.append(label);
+  if(name==='update_order'&&clearableForOrder.has(f.name)){
+   const clearRow=document.createElement('label');clearRow.className='clear-row';
+   const clear=document.createElement('input');clear.type='checkbox';clear.setAttribute('aria-label','очистить поле: '+f.title);
+   const caption=document.createElement('span');caption.textContent='очистить поле';
+   clearRow.append(clear,caption);
+   clear.onchange=()=>{el.disabled=clear.checked;if(clear.checked)el.required=false};
+   fields.append(clearRow);clearChoices.set(f.name,clear);
+  }
  }
  if(name==='record_inventory_count'){
   const note=document.createElement('p');note.className='alert';
@@ -105,12 +115,16 @@ async function open(name,opts){
   if(name==='reverse_payment'){delete payload.id;delete payload.expected_revision;payload.payment_id=context.id}
   if(name==='record_content_metrics'){delete payload.id;delete payload.expected_revision;payload.content_id=context.id}
   try{
-   for(const f of spec.fields){const el=form.elements.namedItem(f.name);const x=value(f,el);if(x!==undefined)payload[f.name]=x}
+   for(const f of spec.fields){
+    const el=form.elements.namedItem(f.name);
+    if(clearChoices.get(f.name)?.checked){payload[f.name]=null;continue}
+    const x=value(f,el);if(x!==undefined)payload[f.name]=x
+   }
    if(name==='record_expense'&&payload.fact_type==='оценка'&&payload.money_movement!=='не подтверждено')throw Error('оценка не может быть проведённым платежом');
    if(name==='record_expense'&&payload.accounting_kind==='прямой расход'&&!payload.order_id)throw Error('для прямых затрат укажи заказ');
    if(name==='record_production'&&!payload.writeoff_ids)payload.writeoff_ids=[];
    if(name==='update_design_task'&&payload.details)payload.details={...(context.details&&typeof context.details==='object'?context.details:{}),...payload.details};
-   const critical=['agree_order_price','amend_order_price','change_order_status','record_payment','reverse_payment','record_expense','record_receipt','record_writeoff','record_production','record_inventory_count','record_decision','record_content_metrics'];
+   const critical=['update_order','agree_order_price','amend_order_price','change_order_status','record_payment','reverse_payment','record_expense','record_receipt','record_writeoff','record_production','record_inventory_count','record_decision','record_content_metrics'];
    if(critical.includes(name)){
     const subject=payload.id||payload.order_id||payload.payment_id||payload.sku||'запись';
     const amount=payload.amount===undefined?'':' · '+payload.amount+' ₾';
