@@ -11,6 +11,48 @@ const menus=['production','stock','inventory','catalog','materials','receipts','
 const names={production:'производство',stock:'склад',inventory:'инвентаризация',catalog:'прайс',materials:'материалы',receipts:'приход',writeoffs:'списания',expenses:'расходы',payments:'платежи',design:'дизайн',tasks:'задачи',activities:'общение',content:'контент',content_metrics:'метрики контента',decisions:'решения',order_items:'составы'};
 const creates={orders:'create_order',clients:'create_client',production:'record_production',inventory:'record_inventory_count',receipts:'record_receipt',writeoffs:'record_writeoff',expenses:'record_expense',payments:'record_payment',design:'create_design_task',tasks:'create_task',activities:'record_client_activity',content:'create_content',decisions:'record_decision'};
 const safe=()=>user&&user.writes_enabled;
+
+const GROUPS=[
+ {title:'производство и материалы',hint:'изготовление, остатки и движение бумаги',items:['production','stock','inventory','receipts','writeoffs','materials']},
+ {title:'деньги и услуги',hint:'операции и актуальные позиции прайса',items:['payments','expenses','catalog','order_items']},
+ {title:'работа с клиентами',hint:'дизайн, задачи и подтверждённые контакты',items:['design','tasks','activities']},
+ {title:'контент и решения',hint:'публикации, статистика и принятые правила',items:['content','content_metrics','decisions']}
+];
+const RCONFIG={
+ production:{label:'партия',title:r=>r.order_id||r.id,subtitle:r=>r.id+' · '+r.sku,meta:r=>r.good_sheets+' годных · '+r.waste_sheets+' брак',status:'status',search:['id','order_id','sku','note','status'],filters:['status','sku'],sort:'id'},
+ stock:{label:'материал',title:r=>r.name||r.id,subtitle:r=>r.id+' · '+(r.unit||''),meta:r=>r.balance==null?'остаток не подтверждён':r.balance+' '+(r.unit||''),status:'control',search:['id','name','control'],filters:['control'],sort:'id'},
+ inventory:{label:'подсчёт',title:r=>r.sku,subtitle:r=>r.counted_on||'',meta:r=>r.quantity+' шт.',search:['id','sku','evidence','counted_on'],filters:['sku'],sort:'counted_on'},
+ catalog:{label:'позиция',title:r=>r.name,subtitle:r=>r.id+' · '+r.category,meta:r=>r.price_model, status:'status',search:['id','name','category','description'],filters:['category','status'],sort:'name'},
+ materials:{label:'упаковка',title:r=>r.name,subtitle:r=>r.id+' · '+r.format,meta:r=>r.pack_price==null?'':gel(r.pack_price),status:'status',search:['id','name','format','status'],filters:['format','status'],sort:'name'},
+ receipts:{label:'приход',title:r=>r.sku,subtitle:r=>r.id+' · '+r.received_on,meta:r=>r.quantity+' шт.',search:['id','sku','received_on'],filters:['sku'],sort:'received_on'},
+ writeoffs:{label:'списание',title:r=>r.sku,subtitle:r=>r.id+' · '+(r.order_id||'без заказа'),meta:r=>r.quantity+' шт.',search:['id','sku','reason','order_id'],filters:['sku'],sort:'effective_date'},
+ expenses:{label:'расход',title:r=>r.category,subtitle:r=>r.id+' · '+r.effective_date,meta:r=>gel(r.amount),status:'fact_type',search:['id','category','order_id','note'],filters:['fact_type','accounting_kind'],sort:'effective_date'},
+ payments:{label:'платёж',title:r=>r.order_id,subtitle:r=>r.id+' · '+r.effective_date,meta:r=>gel(r.amount),status:'payment_type',search:['id','order_id','method','external_id'],filters:['payment_type','method'],sort:'effective_date'},
+ design:{label:'дизайн',title:r=>r.title,subtitle:r=>r.id+' · '+(r.order_id||'без заказа'),meta:r=>r.deadline?dtime(r.deadline):'',status:'status',search:['id','title','order_id','status'],filters:['status','assignee'],sort:'deadline'},
+ tasks:{label:'задача',title:r=>r.title,subtitle:r=>r.order_id||'задача студии',meta:r=>dtime(r.due_at),status:'status',search:['title','order_id','assignee','status'],filters:['status','assignee'],sort:'due_at'},
+ activities:{label:'контакт',title:r=>r.summary,subtitle:r=>r.order_id||r.client_id,meta:r=>dtime(r.happened_at),status:'channel',search:['summary','order_id','channel','kind'],filters:['channel','kind'],sort:'happened_at'},
+ content:{label:'публикация',title:r=>r.topic,subtitle:r=>r.id+' · '+r.platform,meta:r=>r.effective_date||'',status:'status',search:['id','topic','platform','status'],filters:['status','platform'],sort:'effective_date'},
+ content_metrics:{label:'замер',title:r=>r.content_id,subtitle:r=>r.measured_on,meta:r=>r.views==null?'':r.views+' просмотров',search:['content_id','measured_on','source'],filters:['content_id'],sort:'measured_on'},
+ decisions:{label:'решение',title:r=>r.decision,subtitle:r=>r.id+' · '+r.area,meta:r=>r.effective_date||'',status:'status',search:['id','decision','area','status'],filters:['area','status'],sort:'effective_date'},
+ order_items:{label:'позиция заказа',title:r=>r.description,subtitle:r=>r.order_id+' · '+(r.sku||'услуга'),meta:r=>r.quantity+' '+(r.unit||''),search:['order_id','sku','description'],filters:['sku'],sort:'order_id'}
+};
+let managementFilter='all',managementSort='newest',managementPage=1,orderStatus='all',orderSort='recent',clientSort='name';
+function clearManagementFilters(){managementFilter='all';managementSort='newest';managementPage=1}
+function filteredAndSorted(arr,resource,query='',choice='all',sort='newest'){
+ const cfg=RCONFIG[resource]||{},fields=cfg.search||['id'],target=query.trim().toLocaleLowerCase('ru-RU'),filterKey=cfg.filters?.[0];
+ const filtered=arr.filter(r=>(!target||fields.some(k=>String(r[k]??'').toLocaleLowerCase('ru-RU').includes(target)))&&(choice==='all'||String(r[filterKey]??'')===choice));
+ const key=cfg.sort||'id';
+ return filtered.sort((a,b)=>{
+  const va=a[key],vb=b[key];
+  if(sort==='name')return String(cfg.title?.(a)||a.id).localeCompare(String(cfg.title?.(b)||b.id),'ru');
+  if(sort==='oldest')return String(va??'').localeCompare(String(vb??''),'ru');
+  return String(vb??'').localeCompare(String(va??''),'ru');
+ })
+}
+function choiceSelect(id,label,options,current){
+ return '<label class="control-label" for="'+id+'">'+esc(label)+'</label><select id="'+id+'" class="control-select" aria-label="'+esc(label)+'">'+options.map(([value,title])=>'<option value="'+esc(value)+'" '+(String(current)===String(value)?'selected':'')+'>'+esc(title)+'</option>').join('')+'</select>'
+}
+
 const button=(label,act,primary=false,disable=false)=>'<button type="button" class="button '+(primary?'primary':'secondary')+'" data-action="'+esc(act)+'" '+(disable?'disabled':'')+'>'+esc(label)+'</button>';
 const head=(name,description,action='')=>'<div class="page-heading"><div><h1>'+esc(name)+'</h1><p>'+esc(description)+'</p></div>'+action+'</div>';
 const sect=(name,body,action='')=>'<section class="section"><div class="section-head"><h2>'+esc(name)+'</h2>'+action+'</div>'+body+'</section>';
@@ -33,10 +75,10 @@ function showLogin(message=''){$('login').hidden=false;$('shell').hidden=true;$(
 function shell(){
  $('login').hidden=true;$('shell').hidden=false;$('user-name').textContent=user.name+' · '+user.role;
  document.querySelectorAll('.navbtn').forEach(b=>{const selected=tab===b.dataset.tab;b.classList.toggle('active',selected);b.setAttribute('aria-current',selected?'page':'false')});
- $('management-grid').innerHTML=menus.map(x=>button(names[x],'manage:'+x)).join('');
+ $('management-grid').innerHTML=GROUPS.map(g=>'<section class="mg-group"><div class="mg-title">'+esc(g.title)+'</div><p class="mg-caption">'+esc(g.hint)+'</p><div class="mg-links">'+g.items.map(x=>'<button class="mg-link" type="button" data-action="manage:'+x+'"><span>'+esc(names[x])+'</span><span aria-hidden="true">›</span></button>').join('')+'</div></section>').join('');
 }
 function toggleMenu(force){let open=force===undefined?$('management').hidden:force;$('management').hidden=!open;$('management-toggle').setAttribute('aria-expanded',String(open))}
-function navigate(dest){tab=dest;manage=null;detail=null;filter='';toggleMenu(false);shell();load()}
+function navigate(dest){tab=dest;manage=null;detail=null;filter='';clearManagementFilters();toggleMenu(false);shell();load()}
 function needed(){
  if(detail?.kind==='order')return ['order_cards','order_items','tasks','activities'];
  if(detail?.kind==='client')return ['client_cards','order_cards','tasks','activities'];
@@ -155,14 +197,27 @@ function renderCalendar(){
  sect('ближайшее',ahead.length?'<div class="list">'+ahead.map(viewEvent).join('')+'</div>':blank('сроков пока нет'))+locked();
 }
 function renderManagement(){
- const source=manage||'stock',data=cache[source]||[];
- const filtered=data.filter(row=>!filter||Object.values(row).some(x=>typeof x==='string'&&x.toLowerCase().includes(filter.toLowerCase())));
- $('content').innerHTML=head(names[source]||source,'управление · '+data.length+' записей',button('☰ меню','openMenu'))+
- (creates[source]?'<div class="sheet-actions">'+button('+ запись','form:'+creates[source],true,!safe())+'</div>':'')+
- '<div class="searchbox"><input id="search" type="search" value="'+esc(filter)+'" placeholder="поиск по реестру" aria-label="поиск"></div>'+
- (filtered.length?'<div class="list">'+filtered.slice(0,250).map(x=>record('generic:'+source+':'+x.id,String(x.id||x.name||'запись'),
- Object.entries(x).filter(([k,v])=>k!=='id'&&v!=null&&typeof v!=='object').slice(0,3).map(([k,v])=>k+': '+v).join(' · '),'')).join('')+'</div>':blank('в реестре нет записей'))+locked();
- bindSearch(renderManagement);
+ const source=manage||'stock',data=cache[source]||[],cfg=RCONFIG[source]||{};
+ const facet=cfg.filters?.[0];
+ const options=facet?[...new Set(data.map(r=>String(r[facet]??'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru')):[];
+ const filtered=filteredAndSorted(data,source,filter,managementFilter,managementSort);
+ const perPage=30,max=Math.max(1,Math.ceil(filtered.length/perPage)),page=Math.min(managementPage,max);
+ managementPage=page;
+ const shown=filtered.slice((page-1)*perPage,page*perPage);
+ const rows=shown.map(x=>'<button class="mg-record" type="button" data-action="generic:'+source+':'+esc(x.id)+'"><span class="mg-record-main"><strong>'+esc(cfg.title?.(x)||x.name||x.id)+'</strong><small>'+esc(cfg.subtitle?.(x)||x.id)+'</small></span><span class="mg-record-aside">'+(cfg.meta?.(x)?'<b>'+esc(cfg.meta(x))+'</b>':'')+(cfg.status&&x[cfg.status]?'<em>'+esc(x[cfg.status])+'</em>':'')+'</span></button>').join('');
+ const sorting=[['newest','сначала новые'],['oldest','сначала старые'],['name','по названию']];
+ $('content').innerHTML='<div class="mg-breadcrumb">'+button('← управление','openMenu')+'<span> / '+esc(names[source]||source)+'</span></div>'+
+ head(names[source]||source,data.length+' записей в реестре',creates[source]?button('+ '+(cfg.label||'запись'),'form:'+creates[source],true,!safe()):'')+
+ '<div class="mg-toolbar"><div class="mg-search"><label class="control-label" for="search">поиск по реестру</label><input id="search" type="search" value="'+esc(filter)+'" placeholder="название, ID, заказ…" autocomplete="off"></div>'+
+ '<div class="mg-filter-row">'+(facet?'<div class="mg-control">'+choiceSelect('mg-filter',facet==='status'?'статус':facet==='sku'?'материал':facet==='control'?'проверка':facet==='category'?'категория':facet, [['all','все'],...options.map(v=>[v,v])],managementFilter)+'</div>':'')+
+ '<div class="mg-control">'+choiceSelect('mg-sort','сортировка',sorting,managementSort)+'</div></div>'+
+ '<div class="mg-results"><span>найдено: '+filtered.length+' из '+data.length+'</span>'+(filter||managementFilter!=='all'?button('сбросить','clearMgmt'):'')+'</div></div>'+
+ (shown.length?'<div class="mg-record-list">'+rows+'</div>':blank('нет записей с выбранными параметрами'))+
+ (filtered.length>perPage?'<div class="mg-pagination">'+button('назад','mg-page:-1',false,page===1)+'<span>'+page+' / '+max+'</span>'+button('далее','mg-page:1',false,page===max)+'</div>':'')+locked();
+ const searchBox=$('search');
+ searchBox.oninput=()=>{filter=searchBox.value;managementPage=1;const pos=searchBox.selectionStart;renderManagement();$('search').focus();$('search').setSelectionRange(pos,pos)};
+ const selector=$('mg-filter');if(selector)selector.onchange=()=>{managementFilter=selector.value;managementPage=1;renderManagement()};
+ const sorter=$('mg-sort');if(sorter)sorter.onchange=()=>{managementSort=sorter.value;managementPage=1;renderManagement()};
 }
 async function generic(resource,id){
  const x=(cache[resource]||[]).find(x=>String(x.id)===id);if(!x)return;
@@ -232,12 +287,14 @@ async function action(command){
  try{
  if(command==='reload')return load(true);
  if(command==='openMenu')return toggleMenu();
+ if(command==='clearMgmt'){filter='';managementFilter='all';managementPage=1;return renderManagement()}
+ if(command.startsWith('mg-page:')){managementPage=Math.max(1,managementPage+Number(command.slice(8)));return renderManagement()}
  if(command==='closeDrawer'){$('drawer-root').textContent='';return}
  if(command==='addLine')return window.KadrAddLine?.();
  if(command.startsWith('back:'))return navigate(command.slice(5));
  if(command.startsWith('order:')){detail={kind:'order',id:command.slice(6)};return load()}
  if(command.startsWith('client:')){detail={kind:'client',id:command.slice(7)};return load()}
- if(command.startsWith('manage:')){manage=command.slice(7);detail=null;tab='management';filter='';toggleMenu(false);shell();return load()}
+ if(command.startsWith('manage:')){manage=command.slice(7);detail=null;tab='management';filter='';clearManagementFilters();toggleMenu(false);shell();return load()}
  if(command.startsWith('date:')){chosen=command.slice(5);return renderCalendar()}
  if(command.startsWith('month:')){month.setUTCMonth(month.getUTCMonth()+Number(command.slice(6)));return renderCalendar()}
  if(command.startsWith('compose:'))return compose(command.slice(8));
