@@ -5,3 +5,66 @@
 .topbar-inner{padding-top:calc(12px + env(safe-area-inset-top))}
 .management{top:calc(72px + env(safe-area-inset-top));height:calc(100dvh - 72px - env(safe-area-inset-top))}
 .login-wrap{padding-top:calc(32px + env(safe-area-inset-top))}
+
+
+/* KADR CRM 1.1: operational density, layered navigation, predictable scan hierarchy.
+   MONO Finance original CSS was not available for inspection. Brand tokens remain KADR. */
+:root{--radius:12px;--border:#d3c4b4;--divider:#e6dcd0}
+.management{width:min(480px,100vw);padding:22px 18px calc(40px + env(safe-area-inset-bottom));box-shadow:-16px 0 55px #2b1b1322}
+.management-head h2{font-size:23px;color:var(--ink);letter-spacing:-.035em}
+.management-head{margin-bottom:6px}
+.management-groups{display:grid;gap:24px;margin:26px 0 20px}
+.mg-group{min-width:0}
+.mg-title{font-size:14px;font-weight:750;color:var(--wine);text-transform:none;letter-spacing:-.015em}
+.mg-caption{color:var(--secondary);font-size:11px;margin:4px 0 10px}
+.mg-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.mg-link{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:49px;padding:10px 12px;background:var(--surface);border:1px solid var(--divider);border-radius:10px;color:var(--ink);font-size:12px;font-weight:650;text-align:left;line-height:1.35}
+.mg-link span:last-child{color:var(--secondary);font-size:19px;font-weight:400}
+.mg-link:focus-visible,.mg-record:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.management-foot{padding:18px 0 0;margin-top:12px}
+.management-foot .button{width:100%;text-align:center}
+.mg-breadcrumb{display:flex;align-items:center;gap:6px;color:var(--secondary);font-size:12px;margin:0 0 14px}
+.mg-breadcrumb .button{min-height:36px;padding:6px 10px;font-size:12px}
+.mg-toolbar{display:grid;gap:12px;background:var(--surface);padding:14px;border:1px solid var(--divider);border-radius:12px;margin-bottom:14px}
+.mg-search{display:grid;gap:5px}
+.control-label{font-weight:650;color:var(--secondary);font-size:11px}
+.mg-toolbar input,.control-select{background:#fffdf7;border:1px solid var(--border);min-height:44px;padding:10px 12px;font-size:14px}
+.mg-filter-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.mg-filter-row .mg-control:only-child{max-width:100%}
+.mg-control{min-width:0;display:grid;gap:5px}
+.mg-control select{width:100%;text-overflow:ellipsis}
+.mg-results{display:flex;justify-content:space-between;align-items:center;gap:12px;color:var(--secondary);font-size:11px}
+.mg-results .button{font-size:11px;min-height:33px;padding:5px 10px}
+.mg-record-list{display:grid;gap:0;background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden}
+.mg-record{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;width:100%;text-align:left;color:var(--ink);background:transparent;border:0;border-bottom:1px solid var(--divider);padding:12px 14px;min-height:62px}
+.mg-record:last-child{border-bottom:0}
+.mg-record-main{flex:1;min-width:0;display:grid;gap:3px}
+.mg-record-main strong{font-size:13px;font-weight:700;line-height:1.35;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.mg-record-main small{font-size:11px;color:var(--secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-record-aside{display:grid;gap:4px;justify-items:end;flex:0 0 auto;max-width:43%;text-align:right}
+.mg-record-aside b{font-size:12px;font-weight:700;color:var(--brand);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.mg-record-aside em{font-style:normal;font-size:10px;color:var(--secondary);border:1px solid var(--divider);border-radius:999px;padding:3px 7px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mg-pagination{display:flex;justify-content:center;align-items:center;gap:14px;padding:14px;font-size:12px;color:var(--secondary)}
+.mg-pagination .button{font-size:12px;min-height:38px}
+@media(hover:hover){.mg-link:hover,.mg-record:hover{background:#f5ecdf}}
+/* Turn operational registers into calm, compact working surfaces, not landing cards. */
+.main{padding-top:24px}
+.page-heading{margin-bottom:17px;align-items:center}
+.page-heading h1{font-size:clamp(29px,6vw,37px);letter-spacing:-.025em}
+.page-heading p{font-size:12px}
+.page-heading .button{white-space:normal;text-align:center;font-size:12px}
+.card,.list-row{border-radius:12px}
+.list{gap:7px}
+.list-row{padding:12px 14px}
+.list-title{font-size:13px}
+.list-desc{font-size:11px;line-height:1.45}
+.row-meta{margin-top:8px}
+.badge{font-size:10px}
+.section{margin:20px 0}
+.section-head h2{font-size:17px}
+.metric{border-radius:12px;padding:12px}
+.metric-value{font-size:20px}
+.bottom-nav{box-shadow:0 -4px 20px #3017140b}
+.navbtn{min-height:52px}
+@media(min-width:800px){.mg-links{grid-template-columns:repeat(2,minmax(0,1fr))}.main{padding-top:30px}}
+@media(max-width:370px){.management{padding-inline:13px}.mg-links{grid-template-columns:1fr 1fr}.mg-link{padding-inline:9px;font-size:11px}.mg-filter-row{grid-template-columns:1fr}.mg-record-aside{max-width:37%}}
