@@ -36,7 +36,7 @@ const RCONFIG={
  decisions:{label:'решение',title:r=>r.decision,subtitle:r=>r.id+' · '+r.area,meta:r=>r.effective_date||'',status:'status',search:['id','decision','area','status'],filters:['area','status'],sort:'effective_date'},
  order_items:{label:'позиция заказа',title:r=>r.description,subtitle:r=>r.order_id+' · '+(r.sku||'услуга'),meta:r=>r.quantity+' '+(r.unit||''),search:['order_id','sku','description'],filters:['sku'],sort:'order_id'}
 };
-let managementFilter='all',managementSort='newest',managementPage=1,orderStatus='all',orderSort='recent',clientSort='name';
+let managementFilter='all',managementSort='newest',managementPage=1,orderStatus='all',orderSort='recent',clientSort='name',financePeriod='all';
 function clearManagementFilters(){managementFilter='all';managementSort='newest';managementPage=1}
 function filteredAndSorted(arr,resource,query='',choice='all',sort='newest'){
  const cfg=RCONFIG[resource]||{},fields=cfg.search||['id'],target=query.trim().toLocaleLowerCase('ru-RU'),filterKey=cfg.filters?.[0];
@@ -147,17 +147,38 @@ function renderClients(){
  const sort=$('client-sort');if(sort)sort.onchange=()=>{clientSort=sort.value;renderClients()};
 }
 function bindSearch(fn){const el=$('search');el.oninput=()=>{filter=el.value;const pos=el.selectionStart;fn();$('search').focus();$('search').setSelectionRange(pos,pos)}}
+function financeFrom(period){
+ const local=today(),base=new Date(local+'T12:00:00Z');
+ if(period==='all')return null;
+ if(period==='today')return local;
+ if(period==='month')return local.slice(0,7)+'-01';
+ base.setUTCDate(base.getUTCDate()-(period==='week'?6:29));
+ return base.toISOString().slice(0,10);
+}
 function renderFinance(){
  const orders=cache.order_cards||[],payments=cache.payments||[],expenses=cache.expenses||[];
+ const start=financeFrom(financePeriod),within=date=>!start||String(date||'')>=start;
+ const periodPayments=payments.filter(x=>within(x.effective_date)),periodExpenses=expenses.filter(x=>within(x.effective_date));
  const due=orders.filter(x=>num(x.outstanding_amount)>0);
  const verified=orders.filter(x=>x.verified_profit!=null);
- const paidCosts=expenses.filter(x=>x.fact_type==='факт'&&x.money_movement==='оплачено');
- $('content').innerHTML=head('финансы','только подтверждённые операции',button('+ расход','form:record_expense',true,!safe()))+
- '<div class="grid two">'+metric('все поступления',gel(sum(payments,'received')))+metric('долги клиентов',gel(sum(due,'outstanding_amount')))+metric('чаевые',gel(sum(payments,'tips')))+metric('оплаченные расходы',gel(sum(paidCosts,'amount')))+'</div>'+
- sect('фактическая прибыль','<div class="card"><div class="metric-value">'+(verified.length?esc(gel(sum(verified,'verified_profit'))):'не подтверждена')+'</div><p class="subtle">подтверждена по '+verified.length+' из '+orders.filter(x=>x.agreed_amount!=null).length+' согласованных заказов. закупки материалов не равны их себестоимости.</p></div>')+
- sect('долги',due.length?'<div class="list">'+due.map(x=>record('order:'+x.id,x.client_name||x.id,x.id+' · '+(x.product||''),gel(x.outstanding_amount))).join('')+'</div>':blank('неоплаченных остатков нет'))+
- sect('последние поступления',payments.length?'<div class="list">'+[...payments].sort((a,b)=>String(b.effective_date).localeCompare(String(a.effective_date))||String(b.id).localeCompare(String(a.id))).slice(0,10).map(x=>record('order:'+x.order_id,x.order_id,String(x.effective_date),gel(x.received))).join('')+'</div>':blank('платежей нет'))+
- '<div class="sheet-actions">'+button('записать платёж','form:record_payment',true,!safe())+button('все платежи','manage:payments')+button('все расходы','manage:expenses')+'</div>'+locked();
+ const paidCosts=periodExpenses.filter(x=>x.fact_type==='факт'&&x.money_movement==='оплачено');
+ const options=[['today','сегодня'],['week','7 дней'],['month','этот месяц'],['all','всё время']];
+ const caption=financePeriod==='all'?'за всё время':'за выбранный период';
+ const filters='<div class="chips finance-filters" aria-label="период финансов">'+options.map(([k,t])=>'<button type="button" class="chip '+(financePeriod===k?'active':'')+'" data-action="finance-period:'+k+'">'+t+'</button>').join('')+'</div>';
+ $('content').innerHTML=head('финансы','подтверждённые операции и обязательства',button('+ расход','form:record_expense',true,!safe()))+
+ filters+
+ '<div class="grid two">'+metric('поступления '+caption,gel(sum(periodPayments,'received')))+metric('долг сейчас',gel(sum(due,'outstanding_amount')))+
+ metric('чаевые '+caption,gel(sum(periodPayments,'tips')))+metric('оплаченные расходы '+caption,gel(sum(paidCosts,'amount')))+'</div>'+
+ sect('прибыль по завершённым расчётам','<div class="card"><div class="metric-value">'+(verified.length?esc(gel(sum(verified,'verified_profit'))):'не подтверждена')+
+ '</div><p class="subtle">за всё время: подтверждено по '+verified.length+' из '+orders.filter(x=>x.agreed_amount!=null).length+
+ ' согласованных заказов. закупка материалов не равна себестоимости заказа.</p></div>')+
+ sect('непогашенные суммы',due.length?'<div class="list">'+due.map(x=>record('order:'+x.id,x.client_name||x.id,x.id+' · '+(x.product||''),gel(x.outstanding_amount))).join('')+'</div>':blank('неоплаченных остатков нет'))+
+ sect('поступления '+caption,periodPayments.length?'<div class="mg-record-list">'+[...periodPayments].sort((a,b)=>
+ String(b.effective_date).localeCompare(String(a.effective_date))||String(b.id).localeCompare(String(a.id))).slice(0,20).map(x=>
+ '<button class="mg-record" type="button" data-action="order:'+esc(x.order_id)+'"><span class="mg-record-main"><strong>'+esc(x.order_id)+'</strong><small>'+esc(x.effective_date||'дата не указана')+
+ (num(x.tips)?' · чаевые '+esc(gel(x.tips)):'')+'</small></span><span class="mg-record-aside"><b>'+esc(gel(x.received))+'</b></span></button>').join('')+'</div>':
+ blank('за выбранный период поступлений нет'))+
+ '<div class="sheet-actions">'+button('записать платёж','form:record_payment',true,!safe())+button('реестр платежей','manage:payments')+button('реестр расходов','manage:expenses')+'</div>'+locked();
 }
 
 function value(k,v){return '<div class="value-row"><span>'+esc(k)+'</span><span>'+esc(v==null?'не указано':v)+'</span></div>'}
@@ -346,6 +367,7 @@ async function action(command){
  if(command==='reload')return load(true);
  if(command==='openMenu')return toggleMenu();
  if(command.startsWith('order-filter:')){orderStatus=command.slice(13);return renderOrders()}
+ if(command.startsWith('finance-period:')){financePeriod=command.slice(15);return renderFinance()}
  if(command==='clearMgmt'){filter='';managementFilter='all';managementPage=1;return renderManagement()}
  if(command.startsWith('mg-page:')){managementPage=Math.max(1,managementPage+Number(command.slice(8)));return renderManagement()}
  if(command==='closeDrawer'){$('drawer-root').textContent='';return}
