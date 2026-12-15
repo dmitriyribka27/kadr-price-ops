@@ -79,3 +79,14 @@
 .order-tools .control-select{min-height:36px;width:auto;max-width:58%;font-size:11px;padding:6px 28px 6px 10px;font-weight:600}
 .mg-toolbar .searchbox{margin:0}
 .mg-toolbar input[type=search]{font-size:16px}
+
+.mg-drawer .mg-detail-heading{margin-bottom:14px}
+.mg-detail-heading h2{font-size:clamp(23px,5vw,31px);line-height:1.12;overflow-wrap:anywhere}
+.mg-detail-heading .overline{margin-bottom:7px}
+.mg-detail-card .value-row{align-items:flex-start;gap:14px}
+.mg-detail-card .value-row>span:first-child{flex:0 0 36%;max-width:36%;font-size:12px}
+.mg-detail-card .value-row>span:last-child{min-width:0;overflow-wrap:anywhere;white-space:pre-wrap;font-size:12px}
+.mg-details{margin-top:13px;padding:12px;border:1px solid var(--divider);border-radius:10px;background:var(--surface);font-size:12px}
+.mg-details summary{cursor:pointer;font-weight:700;color:var(--wine);min-height:32px;display:list-item;align-content:center}
+.mg-details[open] summary{padding-bottom:9px;margin-bottom:3px;border-bottom:1px solid var(--divider)}
+.mg-details .value-row{font-size:11px;overflow-wrap:anywhere}
