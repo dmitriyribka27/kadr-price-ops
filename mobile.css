@@ -68,3 +68,14 @@
 .navbtn{min-height:52px}
 @media(min-width:800px){.mg-links{grid-template-columns:repeat(2,minmax(0,1fr))}.main{padding-top:30px}}
 @media(max-width:370px){.management{padding-inline:13px}.mg-links{grid-template-columns:1fr 1fr}.mg-link{padding-inline:9px;font-size:11px}.mg-filter-row{grid-template-columns:1fr}.mg-record-aside{max-width:37%}}
+
+/* Search and lifecycle facets use the same toolbar on all primary CRM registries. */
+.orders-toolbar{gap:11px}
+.order-filters{display:flex;overflow-x:auto;flex-wrap:nowrap;gap:6px;margin:0;padding:2px 1px 7px;scrollbar-width:thin;-webkit-overflow-scrolling:touch}
+.order-filters .chip{white-space:nowrap;flex:0 0 auto;min-height:37px;border-radius:9px;padding:8px 10px;font-size:11px}
+.filter-count{font-variant-numeric:tabular-nums;opacity:.75;margin-left:3px}
+.order-tools{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--secondary);font-size:11px}
+.order-tools .control-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.order-tools .control-select{min-height:36px;width:auto;max-width:58%;font-size:11px;padding:6px 28px 6px 10px;font-weight:600}
+.mg-toolbar .searchbox{margin:0}
+.mg-toolbar input[type=search]{font-size:16px}
