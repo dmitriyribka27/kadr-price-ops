@@ -90,3 +90,30 @@
 .mg-details summary{cursor:pointer;font-weight:700;color:var(--wine);min-height:32px;display:list-item;align-content:center}
 .mg-details[open] summary{padding-bottom:9px;margin-bottom:3px;border-bottom:1px solid var(--divider)}
 .mg-details .value-row{font-size:11px;overflow-wrap:anywhere}
+
+/* Modern operational shell: MONO-inspired compact sans-serif hierarchy (KADR palette preserved).
+   Not copied from MONO Finance source: original stylesheet is not currently available. */
+:root{font-family:-apple-system,BlinkMacSystemFont,'Inter','Segoe UI',system-ui,sans-serif}
+body{font-size:14px;letter-spacing:-.005em}
+h1,.display{font-family:inherit;font-weight:780;font-size:clamp(25px,6vw,34px);line-height:1.15;letter-spacing:-.045em}
+h2{letter-spacing:-.025em}
+.topbar-inner{min-height:66px}
+.topbar .overline{font-size:9px;letter-spacing:.13em}
+.logo{letter-spacing:-.055em;font-size:22px;font-weight:850}
+.logo small{font-size:12px;font-weight:650}
+.user-name{font-weight:550}
+.main{padding-top:20px}
+.page-heading{margin-top:3px;margin-bottom:18px}
+.page-heading p{font-size:12px;line-height:1.35;margin-top:3px}
+.section-head h2{font-size:16px;font-weight:760}
+.section{margin-top:20px;margin-bottom:20px}
+.button.primary{background:var(--brand)}
+.button{font-weight:690;letter-spacing:-.015em}
+.nav-svg{display:block;width:21px;height:21px}
+.navbtn .navicon{display:none}
+.navbtn{font-size:10px;gap:4px}
+.navbtn.active{background:#eee0d8}
+.mg-toolbar input:focus,.mg-toolbar select:focus{border-color:var(--brand);outline:1px solid var(--brand)}
+.mg-record-main strong{font-weight:720}
+.mg-record:hover{outline:0}
+@media(min-width:650px){.main{max-width:1050px}.mg-record-list{max-width:100%}}
