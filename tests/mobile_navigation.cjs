@@ -7,10 +7,11 @@ const dom=new Map();
 const el=id=>{if(!dom.has(id))dom.set(id,{hidden:false,innerHTML:'',textContent:'',value:'',onclick:null,style:{},classList:{toggle(){},add(){},remove(){}},setAttribute(){},querySelector(){return {disabled:false}}});return dom.get(id)};
 const nav=screens.map(tab=>({dataset:{tab},classList:{toggle(){}},setAttribute(){},onclick:null}));
 const document={getElementById:el,querySelectorAll:s=>s==='.navbtn'?nav:[]};
+const localToday=new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Tbilisi'});
 const dataset={
  order_cards:[{id:'K-0001',client_id:'client-1',client_name:'Тест',status:'Новая',revision:1,product:'Фото',agreed_amount:null,received_amount:0,tips:0,outstanding_amount:null,verified_profit:null},{id:'K-0002',client_id:'client-1',client_name:'Тест',status:'В работе',revision:1,product:'Дизайн',agreed_amount:25,received_amount:0,tips:0,outstanding_amount:25,verified_profit:null}],
  client_cards:[{id:'client-1',name:'Тест',contact:'@test_contact',channel:'Telegram',orders_count:1}],
- today_actions:[],payments:[],expenses:[],order_items:[],tasks:[],activities:[],stock:[{id:'PAPER-A4',name:'Офисная A4',unit:'лист',balance:400,control:'OK'},{id:'VINYL-A4',name:'Самоклейка',unit:'лист',balance:null,control:'не проверено'}],catalog:[{id:'PH10',name:'Фото 10×15',category:'фото',price_model:'fixed',status:'активно'},{id:'BUS',name:'Визитки',category:'полиграфия',price_model:'fixed',status:'активно'},{id:'S14',name:'Стикеры',category:'наклейки',price_model:'tier',status:'архив'}],design:[]
+ today_actions:[],payments:[{id:'PAY-TODAY',order_id:'K-0002',effective_date:localToday,received:20,tips:1},{id:'PAY-OLD',order_id:'K-0002',effective_date:'2026-01-01',received:10,tips:0}],expenses:[{id:'COST-TODAY',effective_date:localToday,amount:7,fact_type:'факт',money_movement:'оплачено'}],order_items:[],tasks:[],activities:[],stock:[{id:'PAPER-A4',name:'Офисная A4',unit:'лист',balance:400,control:'OK'},{id:'VINYL-A4',name:'Самоклейка',unit:'лист',balance:null,control:'не проверено'}],catalog:[{id:'PH10',name:'Фото 10×15',category:'фото',price_model:'fixed',status:'активно'},{id:'BUS',name:'Визитки',category:'полиграфия',price_model:'fixed',status:'активно'},{id:'S14',name:'Стикеры',category:'наклейки',price_model:'tier',status:'архив'}],design:[]
 };
 const fetch=async(url,options)=>{const payload=JSON.parse(options.body||'{}');
  const content=url.endsWith('/rpc/kadr_session')?{name:'Admin',role:'admin',writes_enabled:false}:
@@ -64,5 +65,11 @@ const tick=()=>new Promise(resolve=>setImmediate(resolve));
  assert.match(el('content').innerHTML,/показано 2 из 2/);
  assert.match(el('management-grid').innerHTML,/производство и материалы/);
  assert.doesNotMatch(el('management-grid').innerHTML,/полный технический CORE/);
+ await action('back:finance');
+ assert.match(el('content').innerHTML,/30,00 ₾/);
+ await action('finance-period:today');
+ assert.match(el('content').innerHTML,/20,00 ₾/);
+ assert.doesNotMatch(el('content').innerHTML,/30,00 ₾/);
+ assert.match(el('content').innerHTML,/7,00 ₾/);
  console.log('MOBILE_NAVIGATION_PASS: 5 tabs, order/client details, management, zero writes');
 })().catch(e=>{console.error(e);process.exitCode=1});
