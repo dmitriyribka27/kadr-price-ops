@@ -8,6 +8,7 @@ on:
       - 'mobile-app.js'
       - 'core-actions.js'
       - 'tests/mobile_navigation.cjs'
+      - 'tests/core_action_fields.cjs'
       - '.github/workflows/mobile-smoke.yml'
   workflow_dispatch:
 permissions:
@@ -26,3 +27,5 @@ jobs:
           node --check core-actions.js
       - name: Navigation smoke without network or writes
         run: node tests/mobile_navigation.cjs
+      - name: Form field and accounting guards
+        run: node tests/core_action_fields.cjs
