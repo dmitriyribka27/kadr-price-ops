@@ -243,13 +243,47 @@ function renderManagement(){
  const selector=$('mg-filter');if(selector)selector.onchange=()=>{managementFilter=selector.value;managementPage=1;renderManagement()};
  const sorter=$('mg-sort');if(sorter)sorter.onchange=()=>{managementSort=sorter.value;managementPage=1;renderManagement()};
 }
+
+const FIELD_LABELS={
+ id:'ID',order_id:'заказ',client_id:'клиент',sku:'материал',name:'название',title:'название',summary:'содержание',
+ status:'статус',control:'проверка',category:'категория',quantity:'количество',unit:'единица',
+ amount:'сумма',tips:'чаевые',received:'поступило',price_model:'модель цены',pack_price:'цена упаковки',
+ pack_quantity:'в упаковке',good_sheets:'годные листы',waste_sheets:'брак',printed_sides:'печатных сторон',
+ unit_price:'цена за единицу',received_on:'дата прихода',effective_date:'дата операции',
+ counted_on:'дата пересчёта',due_at:'срок',deadline:'срок',happened_at:'дата общения',
+ material_rate:'ставка материала',ink_rate:'ставка чернил',method:'способ оплаты',platform:'площадка',
+ topic:'тема',channel:'канал',kind:'тип',fact_type:'достоверность',accounting_kind:'тип учёта',
+ money_movement:'движение денег',payment_type:'тип платежа',assignee:'ответственный',
+ reason:'причина',note:'примечание',description:'описание',format:'формат',source:'источник',
+ decision:'решение',area:'область',views:'просмотры',reactions:'реакции',comments:'комментарии',
+ reposts:'репосты',leads:'обращения',revision:'версия записи',evidence:'подтверждение',
+ recorded_at:'записано',created_at:'создано',updated_at:'изменено',price_snapshot:'снимок цены',
+ density_gsm:'плотность, г/м²',balance:'остаток',received_total:'поступило'
+};
+const TECH_FIELDS=new Set(['request_key','external_id','actor_id','revision','created_at','recorded_at','updated_at','price_snapshot',
+ 'legacy_fact_link','rate_version','evidence','source','stock_consumption_mode','material_mode','reverses_id']);
+function showValue(k,v){
+ if(v===null||v===undefined||v==='')return 'нет данных';
+ if(typeof v==='boolean')return v?'да':'нет';
+ if(typeof v==='object')return JSON.stringify(v);
+ if(['amount','tips','unit_price','pack_price','material_rate','ink_rate','cost'].includes(k))return gel(v);
+ if(['due_at','deadline','happened_at','updated_at','created_at','recorded_at'].includes(k))return dtime(v);
+ return String(v);
+}
 async function generic(resource,id){
- const x=(cache[resource]||[]).find(x=>String(x.id)===id);if(!x)return;
+ const x=(cache[resource]||[]).find(item=>String(item.id)===id);if(!x)return;
+ const cfg=RCONFIG[resource]||{},title=cfg.title?.(x)||x.name||x.id;
  const actions={design:['update_design_task'],content:['update_content','record_content_metrics'],tasks:['update_task'],payments:['reverse_payment']};
- $('drawer-root').innerHTML='<div class="overlay"><aside class="drawer"><h2>'+esc(names[resource]||resource)+'</h2><div class="card">'+
- Object.entries(x).map(([k,v])=>value(k,v==null?'не указано':typeof v==='object'?JSON.stringify(v):v)).join('')+'</div><div class="sheet-actions">'+
- (actions[resource]||[]).map(op=>button(op,'form:'+op+':generic:'+resource+':'+id,false,!safe())).join('')+'</div>'+
- button('закрыть','closeDrawer')+'</aside></div>';
+ const primary=Object.entries(x).filter(([k])=>!TECH_FIELDS.has(k)&&k!=='id');
+ const secondary=Object.entries(x).filter(([k])=>TECH_FIELDS.has(k));
+ const rows=primary.map(([k,v])=>value(FIELD_LABELS[k]||k,showValue(k,v))).join('');
+ const extra=secondary.length?'<details class="mg-details"><summary>технические данные и источник</summary>'+
+ secondary.map(([k,v])=>value(FIELD_LABELS[k]||k,showValue(k,v))).join('')+'</details>':'';
+ $('drawer-root').innerHTML='<div class="overlay"><aside class="drawer mg-drawer" role="dialog" aria-modal="true" aria-label="'+esc(names[resource]||resource)+'">'+
+ '<div class="mg-detail-heading"><p class="overline">'+esc(names[resource]||resource)+' · '+esc(x.id)+'</p><h2>'+esc(title)+'</h2></div>'+
+ '<div class="card mg-detail-card">'+rows+'</div>'+extra+
+ '<div class="sheet-actions">'+(actions[resource]||[]).map(op=>button(names[op]||op,'form:'+op+':generic:'+resource+':'+id,false,!safe())).join('')+
+ button('закрыть','closeDrawer')+'</div></aside></div>';
 }
 async function openForm(op,context={}){
  if(!window.KadrCoreForms)throw Error('формы CORE не загрузились');
