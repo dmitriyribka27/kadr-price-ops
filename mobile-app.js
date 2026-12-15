@@ -109,18 +109,42 @@ function renderToday(){
  (pending.length>5?'<div class="sheet-actions">'+button('все '+pending.length+' обращений','back:orders')+'</div>':''):blank('нет обращений, ожидающих ответа или уточнения'))+locked();
 }
 function renderOrders(){
- const a=(cache.order_cards||[]).filter(x=>(!filter||String([x.id,x.client_name,x.product].join(' ')).toLowerCase().includes(filter.toLowerCase())));
- $('content').innerHTML=head('заказы',(cache.order_cards||[]).length+' обращений',button('+ обращение','form:create_order',true,!safe()))+
- '<div class="searchbox"><input id="search" type="search" value="'+esc(filter)+'" placeholder="имя, ID или продукт" aria-label="поиск заказов"></div>'+
- (a.length?'<div class="list">'+a.map(x=>record('order:'+x.id,x.client_name||x.id,x.id+' · '+(x.product||'не указан продукт'),x.agreed_amount==null?'':gel(x.agreed_amount),x.status)).join('')+'</div>':blank('заказов по запросу нет'))+locked();
+ const all=cache.order_cards||[];
+ const matches=x=>!filter||String([x.id,x.client_name,x.client_contact,x.product,x.status].join(' ')).toLocaleLowerCase('ru-RU').includes(filter.toLocaleLowerCase('ru-RU'));
+ const statusGroups=[
+ ['all','все',()=>true],
+ ['active','в работе',o=>['Согласована','Оплачена','В работе','Готова'].includes(o.status)],
+ ['waiting','ожидание',o=>['Ждём ответа','Уточняем','Расчёт отправлен'].includes(o.status)],
+ ['new','новые',o=>o.status==='Новая'],
+ ['done','выданы',o=>o.status==='Выдана'],
+ ['closed','закрыты',o=>['Закрыта без заказа','Отложено'].includes(o.status)]
+ ];
+ const matchingGroup=statusGroups.find(g=>g[0]===orderStatus)||statusGroups[0];
+ const rows=all.filter(x=>matches(x)&&matchingGroup[2](x)).sort((a,b)=>{
+  if(orderSort==='alphabet')return String(a.client_name||'').localeCompare(String(b.client_name||''),'ru');
+  if(orderSort==='amount')return num(b.agreed_amount)-num(a.agreed_amount);
+  return String(orderSort==='oldest'?a.id:b.id).localeCompare(String(orderSort==='oldest'?b.id:a.id),'ru');
+ });
+ const statuses='<div class="chips order-filters" aria-label="фильтр заказов">'+statusGroups.map(g=>
+ '<button class="chip '+(orderStatus===g[0]?'active':'')+'" type="button" data-action="order-filter:'+g[0]+'">'+esc(g[1])+' <span class="filter-count">'+all.filter(g[2]).length+'</span></button>').join('')+'</div>';
+ $('content').innerHTML=head('заказы',all.length+' обращений',button('+ обращение','form:create_order',true,!safe()))+
+ '<div class="mg-toolbar orders-toolbar"><div class="mg-search"><label class="control-label" for="search">найти заказ</label><input id="search" type="search" value="'+esc(filter)+'" placeholder="клиент, номер, изделие…" autocomplete="off"></div>'+
+ statuses+'<div class="order-tools"><span>показано '+rows.length+' из '+all.length+'</span>'+choiceSelect('orders-sort','порядок',[['recent','новые'],['oldest','старые'],['alphabet','по клиенту'],['amount','по сумме']],orderSort)+'</div></div>'+
+ (rows.length?'<div class="list">'+rows.map(x=>record('order:'+x.id,x.client_name||x.id,x.id+' · '+(x.product||'не указан продукт'),x.agreed_amount==null?'':gel(x.agreed_amount),x.status)).join('')+'</div>':blank('по выбранным условиям заказов нет'))+locked();
  bindSearch(renderOrders);
+ const sort=$('orders-sort');if(sort)sort.onchange=()=>{orderSort=sort.value;renderOrders()};
 }
+function orderWord(n){const k=n%100;if(k>=11&&k<=14)return 'заказов';const m=k%10;return m===1?'заказ':m>=2&&m<=4?'заказа':'заказов'}
 function renderClients(){
- const a=(cache.client_cards||[]).filter(x=>!filter||String([x.name,x.contact].join(' ')).toLowerCase().includes(filter.toLowerCase()));
+ const a=(cache.client_cards||[]).filter(x=>!filter||String([x.name,x.contact,x.channel].join(' ')).toLocaleLowerCase('ru-RU').includes(filter.toLocaleLowerCase('ru-RU')));
+ a.sort((x,y)=>clientSort==='orders'?num(y.orders_count)-num(x.orders_count)||x.name.localeCompare(y.name,'ru'):
+ clientSort==='recent'?String(y.last_contact_at||'').localeCompare(String(x.last_contact_at||'')):String(x.name||'').localeCompare(String(y.name||''),'ru'));
  $('content').innerHTML=head('клиенты',(cache.client_cards||[]).length+' контактов',button('+ клиент','form:create_client',true,!safe()))+
- '<div class="searchbox"><input id="search" type="search" value="'+esc(filter)+'" placeholder="имя или контакт" aria-label="поиск клиентов"></div>'+
- (a.length?'<div class="list">'+a.map(x=>record('client:'+x.id,x.name,x.contact||'контакт не указан',x.orders_count+' заказов')).join('')+'</div>':blank('клиентов по запросу нет'))+locked();
+ '<div class="mg-toolbar"><div class="mg-search"><label class="control-label" for="search">найти клиента</label><input id="search" type="search" value="'+esc(filter)+'" placeholder="имя, проект или контакт"></div>'+
+ '<div class="order-tools"><span>показано '+a.length+'</span>'+choiceSelect('client-sort','сортировка',[['name','по имени'],['orders','по числу заказов'],['recent','по последнему общению']],clientSort)+'</div></div>'+
+ (a.length?'<div class="list">'+a.map(x=>record('client:'+x.id,x.name,x.contact||'контакт не указан',x.orders_count+' '+orderWord(num(x.orders_count)))).join('')+'</div>':blank('клиентов по запросу нет'))+locked();
  bindSearch(renderClients);
+ const sort=$('client-sort');if(sort)sort.onchange=()=>{clientSort=sort.value;renderClients()};
 }
 function bindSearch(fn){const el=$('search');el.oninput=()=>{filter=el.value;const pos=el.selectionStart;fn();$('search').focus();$('search').setSelectionRange(pos,pos)}}
 function renderFinance(){
@@ -287,6 +311,7 @@ async function action(command){
  try{
  if(command==='reload')return load(true);
  if(command==='openMenu')return toggleMenu();
+ if(command.startsWith('order-filter:')){orderStatus=command.slice(13);return renderOrders()}
  if(command==='clearMgmt'){filter='';managementFilter='all';managementPage=1;return renderManagement()}
  if(command.startsWith('mg-page:')){managementPage=Math.max(1,managementPage+Number(command.slice(8)));return renderManagement()}
  if(command==='closeDrawer'){$('drawer-root').textContent='';return}
