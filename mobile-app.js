@@ -241,30 +241,48 @@ function renderCalendar(){
  sect('выбранный день',selected.length?'<div class="list">'+selected.map(viewEvent).join('')+'</div>':blank('подтверждённых задач на этот день нет'))+
  sect('ближайшее',ahead.length?'<div class="list">'+ahead.map(viewEvent).join('')+'</div>':blank('сроков пока нет'))+locked();
 }
-function renderManagement(){
- const source=manage||'stock',data=cache[source]||[],cfg=RCONFIG[source]||{};
- const facet=cfg.filters?.[0];
- const options=facet?[...new Set(data.map(r=>String(r[facet]??'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru')):[];
+
+function managementResult(data,source,cfg){
  const filtered=filteredAndSorted(data,source,filter,managementFilter,managementSort);
  const perPage=30,max=Math.max(1,Math.ceil(filtered.length/perPage)),page=Math.min(managementPage,max);
  managementPage=page;
  const shown=filtered.slice((page-1)*perPage,page*perPage);
- const rows=shown.map(x=>'<button class="mg-record" type="button" data-action="generic:'+source+':'+esc(x.id)+'"><span class="mg-record-main"><strong>'+esc(cfg.title?.(x)||x.name||x.id)+'</strong><small>'+esc(cfg.subtitle?.(x)||x.id)+'</small></span><span class="mg-record-aside">'+(cfg.meta?.(x)?'<b>'+esc(cfg.meta(x))+'</b>':'')+(cfg.status&&x[cfg.status]?'<em>'+esc(x[cfg.status])+'</em>':'')+'</span></button>').join('');
+ const rows=shown.map(x=>'<button class="mg-record" type="button" data-action="generic:'+source+':'+esc(x.id)+'"><span class="mg-record-main"><strong>'+
+ esc(cfg.title?.(x)||x.name||x.id)+'</strong><small>'+esc(cfg.subtitle?.(x)||x.id)+
+ '</small></span><span class="mg-record-aside">'+(cfg.meta?.(x)?'<b>'+esc(cfg.meta(x))+'</b>':'')+
+ (cfg.status&&x[cfg.status]?'<em>'+esc(x[cfg.status])+'</em>':'')+'</span></button>').join('');
+ return {count:filtered.length,html:(shown.length?'<div class="mg-record-list">'+rows+'</div>':blank('нет записей с выбранными параметрами'))+
+ (filtered.length>perPage?'<div class="mg-pagination">'+button('назад','mg-page:-1',false,page===1)+
+ '<span>'+page+' / '+max+'</span>'+button('далее','mg-page:1',false,page===max)+'</div>':'')};
+}
+function renderManagement(){
+ const source=manage||'stock',data=cache[source]||[],cfg=RCONFIG[source]||{};
+ const facet=cfg.filters?.[0],res=managementResult(data,source,cfg);
+ const options=facet?[...new Set(data.map(r=>String(r[facet]??'')).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru')):[];
  const sorting=[['newest','сначала новые'],['oldest','сначала старые'],['name','по названию']];
  $('content').innerHTML='<div class="mg-breadcrumb">'+button('← управление','openMenu')+'<span> / '+esc(names[source]||source)+'</span></div>'+
  head(names[source]||source,data.length+' записей в реестре',creates[source]?button('+ '+(cfg.label||'запись'),'form:'+creates[source],true,!safe()):'')+
- '<div class="mg-toolbar"><div class="mg-search"><label class="control-label" for="search">поиск по реестру</label><input id="search" type="search" value="'+esc(filter)+'" placeholder="название, ID, заказ…" autocomplete="off"></div>'+
- '<div class="mg-filter-row">'+(facet?'<div class="mg-control">'+choiceSelect('mg-filter',facet==='status'?'статус':facet==='sku'?'материал':facet==='control'?'проверка':facet==='category'?'категория':facet, [['all','все'],...options.map(v=>[v,v])],managementFilter)+'</div>':'')+
+ '<div class="mg-toolbar"><div class="mg-search"><label class="control-label" for="search">поиск по реестру</label>'+
+ '<input id="search" type="search" value="'+esc(filter)+'" placeholder="название, ID, заказ…" autocomplete="off"></div>'+
+ '<div class="mg-filter-row">'+(facet?'<div class="mg-control">'+
+ choiceSelect('mg-filter',facet==='status'?'статус':facet==='sku'?'материал':facet==='control'?'проверка':facet==='category'?'категория':facet,
+ [['all','все'],...options.map(v=>[v,v])],managementFilter)+'</div>':'')+
  '<div class="mg-control">'+choiceSelect('mg-sort','сортировка',sorting,managementSort)+'</div></div>'+
- '<div class="mg-results"><span>найдено: '+filtered.length+' из '+data.length+'</span>'+(filter||managementFilter!=='all'?button('сбросить','clearMgmt'):'')+'</div></div>'+
- (shown.length?'<div class="mg-record-list">'+rows+'</div>':blank('нет записей с выбранными параметрами'))+
- (filtered.length>perPage?'<div class="mg-pagination">'+button('назад','mg-page:-1',false,page===1)+'<span>'+page+' / '+max+'</span>'+button('далее','mg-page:1',false,page===max)+'</div>':'')+locked();
+ '<div class="mg-results"><span id="mg-count">найдено: '+res.count+' из '+data.length+'</span>'+
+ '<span id="mg-reset">'+(filter||managementFilter!=='all'?button('сбросить','clearMgmt'):'')+'</span></div></div>'+
+ '<div id="mg-list-region">'+res.html+'</div>'+locked();
  const searchBox=$('search');
- searchBox.oninput=()=>{filter=searchBox.value;managementPage=1;const pos=searchBox.selectionStart;renderManagement();$('search').focus();$('search').setSelectionRange(pos,pos)};
+ searchBox.oninput=()=>{
+  filter=searchBox.value;
+  managementPage=1;
+  const next=managementResult(data,source,cfg);
+  $('mg-list-region').innerHTML=next.html;
+  $('mg-count').textContent='найдено: '+next.count+' из '+data.length;
+  $('mg-reset').innerHTML=filter||managementFilter!=='all'?button('сбросить','clearMgmt'):'';
+ };
  const selector=$('mg-filter');if(selector)selector.onchange=()=>{managementFilter=selector.value;managementPage=1;renderManagement()};
  const sorter=$('mg-sort');if(sorter)sorter.onchange=()=>{managementSort=sorter.value;managementPage=1;renderManagement()};
 }
-
 const FIELD_LABELS={
  id:'ID',order_id:'заказ',client_id:'клиент',sku:'материал',name:'название',title:'название',summary:'содержание',
  status:'статус',control:'проверка',category:'категория',quantity:'количество',unit:'единица',
