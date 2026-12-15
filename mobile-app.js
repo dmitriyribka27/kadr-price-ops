@@ -103,8 +103,10 @@ function renderToday(){
  $('content').innerHTML=head('сегодня',new Date().toLocaleDateString('ru-RU',{timeZone:'Asia/Tbilisi',day:'numeric',month:'long',year:'numeric'}))+
  '<div class="grid three">'+metric('получено сегодня',gel(sum(payments.filter(x=>x.effective_date===now),'received')))+metric('в работе',orders.filter(x=>x.status==='В работе').length)+metric('ждут ответа',awaiting.length)+'</div>'+
  (clarifying.length?'<p class="notice" style="margin-top:10px">на уточнении: '+clarifying.length+' обращений</p>':'')+
- sect('просрочено',overdue.length?'<div class="list">'+overdue.map(draw).join('')+'</div>':blank('подтверждённых просроченных действий нет'))+
- sect('на сегодня',due.length?'<div class="list">'+due.map(draw).join('')+'</div>':blank('задач с подтверждённым сроком на сегодня нет'))+
+ (overdue.length||due.length?sect('сроки и задачи',
+ (overdue.length?'<h3 class="mg-subheading">просрочено · '+overdue.length+'</h3><div class="list">'+overdue.map(draw).join('')+'</div>':'')+
+ (due.length?'<h3 class="mg-subheading">на сегодня · '+due.length+'</h3><div class="list">'+due.map(draw).join('')+'</div>':'')
+ ):'<div class="mg-quiet-notice">нет подтверждённых задач с датой на сегодня или просроченных сроков</div>')+
  sect('требуют ответа или уточнения',pending.length?'<div class="list">'+pendingCards+'</div>'+
  (pending.length>5?'<div class="sheet-actions">'+button('все '+pending.length+' обращений','back:orders')+'</div>':''):blank('нет обращений, ожидающих ответа или уточнения'))+locked();
 }
@@ -252,8 +254,9 @@ function renderCalendar(){
  '<div class="card"><div class="calendar-bar">'+button('‹','month:-1')+'<span class="calendar-title">'+
  esc(new Date(Date.UTC(yr,mo,15)).toLocaleDateString('ru-RU',{timeZone:'UTC',month:'long',year:'numeric'}))+
  '</span>'+button('›','month:1')+'</div><div class="calendar-grid">'+grid+'</div></div>'+
- sect('выбранный день',selected.length?'<div class="list">'+selected.map(viewEvent).join('')+'</div>':blank('подтверждённых задач на этот день нет'))+
- sect('ближайшее',ahead.length?'<div class="list">'+ahead.map(viewEvent).join('')+'</div>':blank('сроков пока нет'))+locked();
+ (selected.length?sect('выбранный день','<div class="list">'+selected.map(viewEvent).join('')+'</div>'):'')+
+ (ahead.length?sect('ближайшие события','<div class="list">'+ahead.map(viewEvent).join('')+'</div>'):
+ '<div class="mg-quiet-notice">подтверждённых сроков пока нет. когда появятся задачи или даты выдачи, они будут здесь.</div>')+locked();
 }
 
 function managementResult(data,source,cfg){
