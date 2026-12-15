@@ -87,8 +87,8 @@ async function open(name,opts){
   const el=inputElement(f,initial,refs);
   label.append(el);fields.append(label);
   if(name==='update_order'&&clearableForOrder.has(f.name)){
-   const clearRow=document.createElement('label');clearRow.className='clear-row';
-   const clear=document.createElement('input');clear.type='checkbox';clear.setAttribute('aria-label','очистить поле: '+f.title);
+   const clearRow=document.createElement('label');clearRow.className='clear-row';clearRow.style.display='flex';clearRow.style.alignItems='center';clearRow.style.gap='8px';clearRow.style.fontSize='12px';clearRow.style.color='var(--secondary,#765C50)';
+   const clear=document.createElement('input');clear.type='checkbox';clear.style.width='18px';clear.style.height='18px';clear.style.minHeight='18px';clear.style.flex='0 0 18px';clear.setAttribute('aria-label','очистить поле: '+f.title);
    const caption=document.createElement('span');caption.textContent='очистить поле';
    clearRow.append(clear,caption);
    clear.onchange=()=>{el.disabled=clear.checked;if(clear.checked)el.required=false};
